@@ -1,0 +1,3 @@
+aberto=504 erro=0
+erro leitura 1167
+FIM

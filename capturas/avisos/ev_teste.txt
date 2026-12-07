@@ -1,0 +1,2 @@
+aberto=544 erro=0
+FIM

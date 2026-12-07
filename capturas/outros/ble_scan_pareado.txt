@@ -1,0 +1,4 @@
+  30.52  XX:XX:XX:EE:95:95  nome=''  rssi=-56  servicos=[]  fab={}
+  78.14  XX:XX:XX:EE:95:95  nome=''  rssi=-52  servicos=[]  fab={}
+ 138.20  XX:XX:XX:EE:95:95  nome=''  rssi=-127  servicos=[]  fab={}
+FIM

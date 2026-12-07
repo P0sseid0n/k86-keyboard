@@ -1,0 +1,2 @@
+aberto=180 erro=0
+FIM

@@ -1,0 +1,609 @@
+<script>
+  // Seção Lighting: escolher e ajustar a luz das teclas (cmd 7) e da lateral (cmd 8), inclusive a música
+  // com o som do PC, vendo o resultado no desenho. Papel da tela em .deslop/taste.md.
+  import { onMount } from 'svelte';
+  import { S, A, L, ack, mudarLuz, mudarOpcao, lerMusica, mudarSaidaMusica, lerAnim } from './k86.svelte.js';
+  import { criarDesenho } from './desenho.js';
+  import { EFEITOS, LATERAIS, ESTILOS, CORES, paraLed, efeitoDe, lateralDe, corDe, velTela, velBruta, cena, cenaLateral, nomeRgb, hueRgb } from './luz.js';
+  import Ack from './Ack.svelte';
+  import Pick from './Pick.svelte';
+  import Mini from './Mini.svelte';
+  import Pintura from './Pintura.svelte';
+  import { abrir, surgir } from './movimento.js';
+  import tela from './tela.gif';
+
+  let { irPara, ativa = false } = $props();
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const off = $derived(S.conn === 'off');
+
+  let aba = $state('keys');          // 'keys' | 'side'
+  let editor = $state(null);         // null | { tipo: 'desenho', n } | { tipo: 'anim' }: editores separados
+
+  // ---------- o que está no teclado agora ----------
+  const luz = $derived(S.luz);
+  const lat = $derived(S.lateral);
+  const ef = $derived(efeitoDe(luz.modo));
+  // "Off" na grade = brilho 0; os ajustes do efeito somem até escolher um efeito de novo
+  const apagada = $derived(luz.brilho === 0);
+  const efTela = $derived(apagada ? null : ef);
+  let memBrilho = 4;
+  $effect(() => { if (luz.brilho > 0) memBrilho = Math.min(4, luz.brilho); });
+  const latEf = $derived(lateralDe(lat.modo));
+  const cor = $derived(corDe(luz));
+  const latCor = $derived(corDe(lat, true));
+  const vel = $derived(velTela(luz.vel));
+  const dir = $derived(luz.opcao >> 4);
+  const desenhoN = $derived((luz.opcao >> 4) & 3);
+  const estilo = $derived(Math.min(2, luz.opcao >> 4));
+  // música e cor da tela apagam a lateral (PROTOCOLO.md §5)
+  const lateralApagada = $derived([20, 21, 22].includes(luz.modo));
+  const NOMES_FORA = { 21: 'Screen color', 23: 'Train', 24: 'Fireworks' };
+
+  // a última cor usada num efeito comum, para voltar a ela ao sair de Música, desenho ou animação
+  let memCor = { opcao: 7, rgb: [255, 255, 255] };
+  $effect(() => { if (ef && !ef.musica && !ef.custom) memCor = { opcao: luz.opcao & 15, rgb: [...luz.rgb] }; });
+  // Custom: qual dos 4 (desenho 1–3 = 0–2, animação = 3) está no teclado, ou foi o último usado
+  let memDesenho = $state(0), memCustom = $state(0);
+  $effect(() => { if (luz.modo === 13) { memDesenho = desenhoN; memCustom = desenhoN; } if (luz.modo === 66) memCustom = 3; });
+  const customAgora = $derived(luz.modo === 66 ? 3 : luz.modo === 13 ? desenhoN : null);
+
+  // ---------- simulação: a mesma cena no desenho grande e nas miniaturas ----------
+  let toques = [];
+  const barrasDemo = t => Array.from({ length: 32 }, (_, i) => Math.max(0, Math.round(3 + 2.6 * Math.sin(i * .55 + t * 3) * Math.sin(t * 1.3 + i * .2))));
+  function cfgPrincipal(extra = {}) {
+    return { m: luz.modo, vel, dir, rgb: cor, brilho: luz.brilho, desenho: L.desenhos[desenhoN], anim: L.anim, get barras() { return L.barras; }, ...extra };
+  }
+  const cenaAgora = $derived(cena(cfgPrincipal(), () => toques));
+  const cenaLatAgora = $derived(cenaLateral({ m: lateralApagada ? 0 : lat.modo, vel: Math.min(4, lat.vel), dir: lat.opcao >> 4, rgb: latCor, brilho: lat.brilho }));
+
+  // miniatura de cada efeito: com a cor atual quando o efeito aceita cor
+  // na miniatura a cor vai no tom cheio (o brilho fica de fora): o cinza B4B4B4 aparece como branco aceso
+  const cheia = c => { const m = Math.max(...c); return m ? c.map(v => Math.round(v * 255 / m)) : c; };
+  const corMini = $derived(cor ? cheia(cor) : null);
+  function miniDe(e) {
+    if (e.desligado) return tq => cena({ m: 1, rgb: null, brilho: 0 }, tq);
+    if (e.custom) return tq => cena(memCustom === 3 ? { m: 66, anim: L.anim, brilho: 4 } : { m: 13, desenho: L.desenhos[memCustom], brilho: 4 }, tq);
+    return tq => {
+      const cfg = { m: e.m, vel: 2, dir: 0, rgb: e.cor ? corMini : null, brilho: 4, desenho: L.desenhos[memDesenho] };
+      if (e.musica) { let t0 = 0; Object.defineProperty(cfg, 'barras', { get: () => barrasDemo(t0) }); const f = cena(cfg, tq); return (k, t) => { t0 = t; return f(k, t); }; }
+      return cena(cfg, tq);
+    };
+  }
+  const miniLat = e => cenaLateral({ m: e.m, vel: 2, dir: 0, rgb: e.cor && latCor ? cheia(latCor) : null, brilho: 4 });
+
+  // ---------- desenho grande ----------
+  let svg, caixa, d;
+  onMount(() => {
+    d = criarDesenho({
+      svg, spill: document.createElement('canvas'), app: caixa, tela, abrirTela: () => irPara('tela'),
+      ler: () => ({ off: S.conn === 'off', ledoff: S.ledoff, win: S.win, wasd: S.wasd, caps: S.caps, efeito: 'Fixo', rgb: [0, 0, 0], brilho: 4 }),
+      viva: {
+        cor: () => cenaAgora,
+        lateral: () => cenaLatAgora,
+        toque: k => { toques = [...toques.slice(-11), { ...k, t0: performance.now() / 1000 }]; },
+      },
+    });
+    if (S.conn !== 'off') d.ligar();
+    lerMusica(); lerAnim();
+    return () => d.destruir();
+  });
+  $effect(() => { S.conn; S.ledoff; S.win; S.wasd; S.caps; cenaAgora; cenaLatAgora; d?.pintar(); });
+
+  // ---------- mudanças ----------
+  function escolherEfeito(e) {
+    if (e.desligado) { if (!apagada) mudarLuz('luz', { brilho: 0 }, 'luzEfeito'); return; }
+    if (e === ef) {
+      if (apagada) mudarLuz('luz', { brilho: memBrilho }, 'luzEfeito');
+      return;
+    }
+    const brilho = luz.brilho || memBrilho;
+    let novo;
+    if (e.custom) return escolherCustom(memCustom === 3 && !L.anim ? memDesenho : memCustom);
+    if (e.musica) {
+      const rgb = cor ? paraLed(cor) : memCor.rgb;   // cor está na escala da tela; memCor, na do LED
+      novo = { modo: 20, opcao: cor ? 4 : 0, rgb: [...rgb], brilho };
+    } else {
+      const comum = ef && !ef.musica && !ef.custom;
+      const base = comum ? { opcao: luz.opcao & 15, rgb: luz.rgb } : memCor;
+      novo = { modo: e.m, opcao: base.opcao, rgb: [...base.rgb], brilho, vel: luz.modo === 66 ? velBruta(2) : luz.vel };
+    }
+    mudarLuz('luz', novo, 'luzEfeito');
+  }
+
+  // Custom: desenho n (0–2) no modo 13, ou a animação guardada (3), reenviada inteira
+  function escolherCustom(n) {
+    if (n === customAgora && !apagada) return;
+    // o teclado guarda os quadros ao trocar de modo (testado em 04/12/2026): basta voltar ao modo 66, sem reenviar
+    if (n === 3) {
+      if (L.anim) mudarLuz('luz', { modo: 66, vel: 4, brilho: 4, opcao: 0, rgb: [0, 0, 0] }, 'luzCustom');
+      else editor = { tipo: 'anim' };
+      return;
+    }
+    mudarLuz('luz', { modo: 13, opcao: n << 4, rgb: [0, 0xC8, 0xC8], brilho: luz.brilho || memBrilho }, 'luzCustom');
+  }
+
+  // cor: amostra de fábrica (nibble) na luz comum; RGB na música e na lateral, sempre convertido para o LED
+  const led = c => (Array.isArray(c) ? paraLed(c) : [...c.led]);
+  function escolherCor(c, qual = 'luz', doSinc = false) {
+    if (qual === 'side') {
+      if (!doSinc && sinc) mudarSinc(false);   // escolher outra cor na lateral solta da cor das teclas
+      const campos = c === null ? { opcao: (lat.opcao & 0xF0) | 8 } : { opcao: (lat.opcao & 0xF0) | 7, rgb: led(c) };
+      return mudarLuz('lateral', campos, 'latCor');
+    }
+    if (ef?.musica) {
+      const campos = c === null ? { opcao: estilo << 4 } : { opcao: (estilo << 4) | 4, rgb: led(c) };
+      return mudarLuz('luz', campos, 'luzCor');
+    }
+    const alto = luz.opcao & 0xF0;
+    let campos;
+    if (c === null) campos = { opcao: alto | 8 };
+    else if (Array.isArray(c)) campos = { opcao: alto | 7, rgb: led(c) };
+    else if (c.nibble !== null) campos = { opcao: alto | c.nibble };
+    else campos = { opcao: alto | 7, rgb: led(c) };
+    mudarLuz('luz', campos, 'luzCor');
+  }
+
+  const igual = (a, b) => a && b && a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+  // qual amostra está escolhida: índice em CORES, 'multi' ou 'custom'
+  function amostraAtual(l, c, lateral) {
+    if (c === null) return 'multi';
+    const t = l.opcao & 15;
+    if (!lateral && !efeitoDe(l.modo)?.musica && t < 7) return t;
+    const i = CORES.findIndex(x => igual(x.rgb, c));
+    return i >= 0 ? i : 'custom';
+  }
+  const amostra = $derived(amostraAtual(luz, cor, false));
+  const latAmostra = $derived(amostraAtual(lat, latCor, true));
+
+  // lateral com a mesma cor das teclas: só quando as teclas têm uma cor (efeito comum com cor, aceso)
+  // a ida e volta pelo LED (gama) arredonda alguns valores, então compara com folga
+  const perto = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 4);
+  const corTeclas = $derived(efTela?.cor ? cor : undefined);
+  const latIgual = $derived(corTeclas === null ? latCor === null : !!(corTeclas && latCor && perto(corTeclas, latCor)));
+
+  // "Match keys" ligado: a lateral segue a cor das teclas sempre que ela muda (guardado só nesta máquina)
+  let sinc = $state((() => { try { return localStorage.getItem('k86.latSinc') === '1'; } catch { return false; } })());
+  function mudarSinc(v) {
+    sinc = v;
+    try { localStorage.setItem('k86.latSinc', v ? '1' : '0'); } catch {}
+    if (v) ultimoSinc = null;
+  }
+  // copia uma vez por mudança das teclas (ou do efeito da lateral), não a cada leitura:
+  // se a gravação falhar e a lateral voltar, não fica tentando em laço
+  let ultimoSinc = null;
+  $effect(() => {
+    if (!sinc || corTeclas === undefined || !latEf?.cor || lateralApagada) return;
+    const chave = JSON.stringify([corTeclas, lat.modo]);
+    if (chave === ultimoSinc) return;
+    ultimoSinc = chave;
+    if (!latIgual) escolherCor(corTeclas, 'side', true);
+  });
+
+  function escolherEfeitoLateral(e) {
+    if (e.m === lat.modo) return;
+    // brilho 0 apaga a lateral; de 1 a 4 parecem quase iguais (PROTOCOLO.md §5), então fica no 4
+    const campos = { modo: e.m, brilho: lat.brilho || 4 };
+    if (e.m === 5) campos.opcao = lat.opcao & 15;      // na cobra, o nibble alto 1 apaga a lateral
+    if (e.m === 3) campos.opcao = 8;                   // neon: o app oficial grava multicolorida
+    else if ((lat.opcao & 15) < 7) campos.opcao = 7;   // cor de paleta do Fn + V vira RGB
+    mudarLuz('lateral', campos, 'latEfeito');
+  }
+
+  // ---------- grade de escolha: setas andam e escolhem, como num grupo de rádio ----------
+  // seletor: quando cada opção fica dentro de um cartão, acha as irmãs pelo grupo inteiro
+  function setas(e, lista, i, cols, escolher, seletor = null) {
+    // sem número fixo: conta quantas cabem na primeira linha da grade
+    if (!cols) { const f = [...e.currentTarget.parentElement.children]; cols = f.filter(x => x.offsetTop === f[0].offsetTop).length; }
+    const passo = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key];
+    let j = passo !== undefined ? i + passo : e.key === 'Home' ? 0 : e.key === 'End' ? lista.length - 1 : -1;
+    if (j < 0 || j >= lista.length || j === i) { if (passo !== undefined || e.key === 'Home' || e.key === 'End') e.preventDefault(); return; }
+    e.preventDefault();
+    (seletor ? e.currentTarget.closest('[role="radiogroup"]').querySelectorAll(seletor)[j] : e.currentTarget.parentElement.children[j]).focus();
+    escolher(lista[j]);
+  }
+  const selEfeito = $derived(apagada ? 0 : EFEITOS.indexOf(ef));
+  const selLateral = $derived(LATERAIS.findIndex(e => e.m === lat.modo));
+
+  // ---------- cor livre ----------
+  let livre = $state(null); // null | { qual, h, s }
+  function abrirLivre(qual, c) {
+    const [r, g, b] = c ?? [255, 255, 255];
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), dl = max - min;
+    let h = 0;
+    if (dl) h = max === r ? ((g - b) / dl) % 6 : max === g ? (b - r) / dl + 2 : (r - g) / dl + 4;
+    livre = { qual, h: Math.round((h * 60 + 360) % 360), s: max ? Math.round(dl / max * 100) : 0 };
+  }
+  const rgbLivre = $derived(livre ? hsv(livre.h, livre.s) : null);
+  function hsv(h, s) {
+    const [r, g, b] = hueRgb(h), k = s / 100;
+    return [r, g, b].map(v => Math.round(255 - (255 - v) * k));
+  }
+  function aplicarLivre() { if (livre) escolherCor(rgbLivre, livre.qual); }
+
+  // ---------- música: de onde vem o som ----------
+  const opSaidas = $derived([['', { label: 'Windows default output' }], ...A.saidas.map(s => [s.id, { label: s.nome }])]);
+</script>
+
+<div class="reveal" class:on={off}><div>
+  <h1 class="text-[20px] font-semibold">Lighting</h1>
+  <p class="mt-6 text-[20px] font-semibold">K86 not found</p>
+  <p class="mt-2 max-w-[520px] text-[15px] text-slate-700">Connect the USB cable, or turn on the 2.4G receiver or Bluetooth. This screen comes back on its own once the keyboard responds.</p>
+</div></div>
+
+<div bind:this={caixa} class="flex flex-col gap-5" class:hidden={off}>
+  {#if editor}
+    <div in:surgir><Pintura tipo={editor.tipo} inicio={editor.n ?? 0} aoSair={() => { editor = null; lerAnim(); }} /></div>
+  {/if}
+
+  <div class="flex flex-col gap-5" class:hidden={editor}>
+    <div class="flex items-center justify-between gap-6">
+      <h1 class="text-[20px] font-semibold">Lighting</h1>
+      <div class="seg" style="--n: 2" role="tablist" aria-label="Which light">
+        <span class="ind" style="transform: translateX({aba === 'side' ? 100 : 0}%)" aria-hidden="true"></span>
+        <button type="button" role="tab" id="tab-keys" aria-selected={aba === 'keys'} aria-controls="painel" onclick={() => (aba = 'keys')}>Keys</button>
+        <button type="button" role="tab" id="tab-side" aria-selected={aba === 'side'} aria-controls="painel" onclick={() => (aba = 'side')}>Side strip</button>
+      </div>
+    </div>
+
+    {#if S.ledoff}
+      <div class="flex items-center justify-between gap-6 border-y border-slate-200 py-3" transition:abrir>
+        <span class="flex items-center gap-3 text-[15px]">
+          <svg class="ni text-slate-600" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 14.5h6M8 17.5h4M10 2.5a5 5 0 0 0-3 9c.6.5 1 1.2 1 2v1h4v-1c0-.8.4-1.5 1-2a5 5 0 0 0-3-9z"/><path d="M2.5 2.5l15 15"/></svg>
+          <span>All lights are off. Changes here show once they’re back on.</span>
+        </span>
+        <button type="button" class="btn com-ack" onclick={() => mudarOpcao('ledoff', false)}>
+          Turn lights on<span class="btn-ack"><Ack a={ack.ledoff} /></span>
+        </button>
+      </div>
+    {/if}
+
+    <div class="flex justify-center">
+      <svg bind:this={svg} class="kb-luz block w-full" role="img"
+           aria-label="K86 preview: keys {apagada ? 'off' : `on ${ef?.nome ?? NOMES_FORA[luz.modo] ?? 'another effect'}`}, side strip {lateralApagada || lat.modo === 0 ? 'off' : latEf?.nome ?? 'on'}"></svg>
+    </div>
+
+    <div id="painel" role="tabpanel" aria-labelledby={aba === 'keys' ? 'tab-keys' : 'tab-side'} class="painel">
+      {#if aba === 'keys'}
+        <!-- efeitos da luz das teclas -->
+        <section aria-labelledby="efTit" class="min-w-0">
+          <div class="mb-3 flex items-center gap-2">
+            <h2 id="efTit" class="text-[15px] font-semibold">Effect</h2>
+            <Ack a={ack.luzEfeito} />
+            {#if !ef && !apagada}<span class="text-[13px] text-slate-600">Now on {NOMES_FORA[luz.modo] ?? `mode ${luz.modo}`}</span>{/if}
+          </div>
+          <div class="grade" role="radiogroup" aria-labelledby="efTit">
+            {#each EFEITOS as e, i (e.m)}
+              {@const on = i === selEfeito}
+              <button type="button" class="ef" role="radio" aria-checked={on} tabindex={on || (selEfeito < 0 && i === 0) ? 0 : -1}
+                      onclick={() => escolherEfeito(e)} onkeydown={ev => setas(ev, EFEITOS, i, null, escolherEfeito)}>
+                <span class="mini"><Mini cor={miniDe(e)} reage={e.reage} rodar={ativa && !editor} /></span>
+                <span class="nome">{e.nome}</span>
+              </button>
+            {/each}
+          </div>
+        </section>
+
+        <!-- ajustes do efeito escolhido -->
+        <section aria-label="{apagada ? 'Off' : efTela?.nome ?? 'Effect'} settings" class="ajustes">
+          {#if apagada}<p class="nota">The keys are off. Pick an effect to turn them back on. The side strip keeps its own light.</p>{/if}
+          {#if efTela?.musica}
+            <div class="linha">
+              <span id="stTit" class="rot">Style</span>
+              <div class="flex items-center gap-2">
+                <div class="seg" style="--n: 3" role="radiogroup" aria-labelledby="stTit">
+                  <span class="ind" style="transform: translateX({estilo * 100}%)" aria-hidden="true"></span>
+                  {#each ESTILOS as nome, i}
+                    <label><input type="radio" name="estilo" class="sr-only" checked={estilo === i}
+                                  onchange={() => mudarLuz('luz', { opcao: (i << 4) | (luz.opcao & 15) }, 'luzEstilo')}>{nome}</label>
+                  {/each}
+                </div>
+                <Ack a={ack.luzEstilo} />
+              </div>
+            </div>
+            {#if estilo === 2}<p class="nota">Crossed lights only the left side of the keyboard.</p>{/if}
+          {/if}
+
+          {#if efTela?.custom}
+            <!-- cartões: miniatura grande, nome e o Edit de cada um (2 × 2) -->
+            <div class="flex items-center gap-2 pt-4">
+              <h2 id="csTit" class="text-[15px] font-semibold">Custom lighting</h2>
+              <Ack a={ack.luzCustom} />
+            </div>
+            <div class="cartoes" role="radiogroup" aria-labelledby="csTit">
+              {#each [0, 1, 2, 3] as n}
+                {@const on = customAgora === n}
+                {@const nome = n < 3 ? `Drawing ${n + 1}` : 'Animation'}
+                <div class="cartao" class:on>
+                  <button type="button" class="escolha" role="radio" aria-checked={on} tabindex={on || (customAgora === null && n === 0) ? 0 : -1}
+                          onclick={() => escolherCustom(n)} onkeydown={ev => setas(ev, [0, 1, 2, 3], n, 2, escolherCustom, '.escolha')}>
+                    <span class="mini">
+                      {#if n < 3 && L.desenhos[n]}<Mini cor={tq => cena({ m: 13, desenho: L.desenhos[n], brilho: 4 }, tq)} rodar={false} />
+                      {:else if n === 3 && L.anim}<Mini cor={tq => cena({ m: 66, anim: L.anim, brilho: 4 }, tq)} rodar={ativa && !editor} />
+                      {:else if L.lendoDesenho === n}<span class="vazio" aria-hidden="true"><svg class="girando" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg></span>
+                      {:else}<span class="vazio" aria-hidden="true">{n < 3 ? '?' : '+'}</span>{/if}
+                    </span>
+                    <span class="nome">{nome}</span>
+                    {#if n === 3 && L.anim}<span class="detalhe">{L.anim.quadros.length} frames · {(L.anim.pausa / 100).toFixed(2)} s</span>{/if}
+                    {#if on}<span class="detalhe">Shown on the keyboard</span>{/if}
+                  </button>
+                  <button type="button" class="editar" aria-label="{n === 3 && !L.anim ? 'Make an animation' : `Edit ${nome.toLowerCase()}`}"
+                          onclick={() => (editor = n === 3 ? { tipo: 'anim' } : { tipo: 'desenho', n })}>{n === 3 && !L.anim ? 'Make…' : 'Edit…'}</button>
+                </div>
+              {/each}
+            </div>
+            <p class="nota" role="status" aria-live="polite">
+              {#if L.animEnvio}<span class="font-semibold text-slate-950">Sending the animation: frame {Math.min(L.animEnvio.feito + 1, L.animEnvio.total)} of {L.animEnvio.total}.</span> The keyboard doesn’t respond until it’s done.
+              {:else if customAgora === 3}{#if !L.anim}The keyboard is playing an animation this app didn’t save.{/if}
+              {:else if L.lendoDesenho !== null}<span class="font-semibold text-slate-950">Reading drawing {L.lendoDesenho + 1} from the keyboard.</span> The keyboard pauses for about a second, only this first time.
+              {:else}A drawing appears here once you’ve used it, since the keyboard only sends back the one it’s showing.{/if}
+            </p>
+          {/if}
+
+          {#if efTela?.cor}
+            <div class="linha items-start">
+              <span id="corTit" class="rot pt-1">Color</span>
+              <div class="flex items-start gap-2">
+                <div class="amostras" role="radiogroup" aria-labelledby="corTit">
+                  {#each CORES as c, i}
+                    <button type="button" class="am" role="radio" aria-checked={amostra === i} aria-label={c.nome} title={c.nome}
+                            style="--c: rgb({c.rgb.join(',')})" onclick={() => escolherCor(c)}></button>
+                  {/each}
+                  <button type="button" class="am multi" role="radio" aria-checked={amostra === 'multi'} aria-label="Multicolor" title="Multicolor"
+                          onclick={() => escolherCor(null)}></button>
+                  <button type="button" class="am livre" role="radio" aria-checked={amostra === 'custom'}
+                          aria-label={amostra === 'custom' ? `Custom: ${nomeRgb(cor)}` : 'Custom color'} title="Custom color"
+                          style={amostra === 'custom' ? `--c: rgb(${cor.join(',')})` : ''}
+                          onclick={() => (livre?.qual === 'luz' ? (livre = null) : abrirLivre('luz', cor))}>
+                    {#if amostra !== 'custom'}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg>{/if}
+                  </button>
+                </div>
+                <span class="pt-1.5"><Ack a={ack.luzCor} /></span>
+              </div>
+            </div>
+            {#if livre?.qual === 'luz'}{@render corLivre()}{/if}
+          {:else if efTela && !ef.custom}
+            <div class="linha"><span class="rot">Color</span><span class="text-[15px] text-slate-700">This effect picks its own colors.</span></div>
+          {/if}
+
+          {#if efTela?.vel}
+            {@render faixa('velTit', 'Speed', vel, v => mudarLuz('luz', { vel: velBruta(v) }, 'luzVel'), ack.luzVel, `${vel + 1}`, ['Slow', 'Fast'])}
+          {/if}
+
+          {#if efTela && luz.modo !== 66}
+            <!-- de 1 a 4: o 0 apaga as teclas, e apagar é o efeito Off da grade -->
+            {@render faixa('brTit', 'Brightness', Math.max(1, Math.min(4, luz.brilho)), v => mudarLuz('luz', { brilho: v }, 'luzBrilho'), ack.luzBrilho,
+                           `${Math.max(1, Math.min(4, luz.brilho))}`, null, 1)}
+          {/if}
+
+          {#if efTela?.dir}
+            {@render direcoes('dirTit', ef.dir, ef.m, dir, v => mudarLuz('luz', { opcao: (v << 4) | (luz.opcao & 15) }, 'luzDir'), ack.luzDir)}
+          {/if}
+
+          {#if efTela?.musica}
+            <div class="linha">
+              <span id="somTit" class="rot">Sound</span>
+              <Pick id="som" opcoes={opSaidas} valor={L.musica.saida ?? ''} rotuloId="somTit" dicaId="somDica"
+                    aoEscolher={v => mudarSaidaMusica(v || null)} />
+            </div>
+            <p id="somDica" class="nota">Follows what plays on this output. Works only while the app is open, and the side strip stays off.</p>
+          {:else if efTela?.reage}
+            <p class="nota">{luz.modo === 19 ? 'Keys go dark as you type, then light up again.' : 'Lights up as you type.'}</p>
+          {/if}
+        </section>
+      {:else}
+        <!-- luz lateral -->
+        <section aria-labelledby="latTit" class="min-w-0">
+          <div class="mb-3 flex items-center gap-2">
+            <h2 id="latTit" class="text-[15px] font-semibold">Effect</h2>
+            <Ack a={ack.latEfeito} />
+          </div>
+          <div class="grade" role="radiogroup" aria-labelledby="latTit">
+            {#each LATERAIS as e, i (e.m)}
+              {@const on = i === selLateral}
+              <button type="button" class="ef" role="radio" aria-checked={on} tabindex={on || (selLateral < 0 && i === 0) ? 0 : -1}
+                      onclick={() => escolherEfeitoLateral(e)} onkeydown={ev => setas(ev, LATERAIS, i, null, escolherEfeitoLateral)}>
+                <span class="mini"><Mini lateral={miniLat(e)} rodar={ativa && !editor} /></span>
+                <span class="nome">{e.nome}</span>
+              </button>
+            {/each}
+          </div>
+          {#if lateralApagada}
+            <p class="nota mt-3">The side strip stays off while the keys are on {luz.modo === 21 ? 'Screen color' : 'Music'}.</p>
+          {/if}
+        </section>
+
+        <section aria-label="Side strip settings" class="ajustes">
+          {#if latEf?.cor}
+            <div class="linha items-start">
+              <span id="lcTit" class="rot pt-1">Color</span>
+              <div class="flex items-start gap-2">
+                <div class="amostras" role="radiogroup" aria-labelledby="lcTit">
+                  {#each CORES as c, i}
+                    <button type="button" class="am" role="radio" aria-checked={latAmostra === i} aria-label={c.nome} title={c.nome}
+                            style="--c: rgb({c.rgb.join(',')})" onclick={() => escolherCor(c, 'side')}></button>
+                  {/each}
+                  <button type="button" class="am multi" role="radio" aria-checked={latAmostra === 'multi'} aria-label="Multicolor" title="Multicolor"
+                          onclick={() => escolherCor(null, 'side')}></button>
+                  <button type="button" class="am livre" role="radio" aria-checked={latAmostra === 'custom'}
+                          aria-label={latAmostra === 'custom' ? `Custom: ${nomeRgb(latCor)}` : 'Custom color'} title="Custom color"
+                          style={latAmostra === 'custom' ? `--c: rgb(${latCor.join(',')})` : ''}
+                          onclick={() => (livre?.qual === 'side' ? (livre = null) : abrirLivre('side', latCor))}>
+                    {#if latAmostra !== 'custom'}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg>{/if}
+                  </button>
+                </div>
+                <span class="pt-1.5"><Ack a={ack.latCor} /></span>
+              </div>
+            </div>
+            <div class="linha">
+              <span class="rot"></span>
+              <div class="flex items-center gap-3">
+                <button type="button" class="btn sinc" aria-pressed={sinc} aria-describedby="sincNota" onclick={() => mudarSinc(!sinc)}>
+                  <span class="caixa" aria-hidden="true">{#if sinc}<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg>{/if}</span>
+                  Match keys
+                  {#if corTeclas !== undefined}
+                    <span class="am-mini" class:multi={corTeclas === null} style={corTeclas ? `--c: rgb(${corTeclas.join(',')})` : ''} aria-hidden="true"></span>
+                  {/if}
+                </button>
+                <span id="sincNota" class="text-[13px] text-slate-600">
+                  {#if !sinc}Copies the key color and keeps following it.
+                  {:else if corTeclas === undefined}Waiting for the keys to have one color.
+                  {:else}Follows the key color as it changes.{/if}
+                </span>
+              </div>
+            </div>
+            {#if livre?.qual === 'side'}{@render corLivre()}{/if}
+          {:else if latEf?.m === 3}
+            <div class="linha"><span class="rot">Color</span><span class="text-[15px] text-slate-700">This effect picks its own colors.</span></div>
+          {/if}
+          {#if latEf?.vel}
+            {@render faixa('lvTit', 'Speed', Math.min(4, lat.vel), v => mudarLuz('lateral', { vel: v }, 'latVel'), ack.latVel, `${Math.min(4, lat.vel) + 1}`, ['Slow', 'Fast'])}
+          {/if}
+          {#if latEf?.dir}
+            {@render direcoes('ldTit', latEf.dir, 'lat', Math.min(1, lat.opcao >> 4), v => mudarLuz('lateral', { opcao: (v << 4) | (lat.opcao & 15) }, 'latDir'), ack.latDir)}
+          {/if}
+          {#if latEf?.m === 0}
+            <p class="nota">Only the side strip is off. The keys keep their light.</p>
+          {/if}
+        </section>
+      {/if}
+    </div>
+  </div>
+</div>
+
+{#snippet faixa(id, rotulo, valor, mudar, a, texto, pontas, min = 0)}
+  <div class="linha">
+    <label for={id} class="rot">{rotulo}</label>
+    <div class="flex min-w-0 flex-col gap-0.5">
+      <div class="flex items-center gap-3">
+        <input {id} type="range" class="faixa" {min} max="4" step="1" value={valor} style="--p: {(valor - min) / (4 - min) * 100}%"
+               aria-valuetext="{texto} of {rotulo === 'Brightness' ? 4 : 5}"
+               oninput={e => e.currentTarget.style.setProperty('--p', `${(e.currentTarget.value - min) / (4 - min) * 100}%`)}
+               onchange={e => mudar(+e.currentTarget.value)}>
+        <span class="tabular w-[28px] flex-none text-right text-[15px]">{texto}</span>
+        <Ack {a} />
+      </div>
+      {#if pontas}<div class="pontas" aria-hidden="true"><span>{pontas[0]}</span><span>{pontas[1]}</span></div>{/if}
+    </div>
+  </div>
+{/snippet}
+
+{#snippet direcoes(id, nomes, m, valor, mudar, a)}
+  <!-- setas no lugar de palavras longas; o nome completo fica no rótulo acessível -->
+  {@const curto = { 4: ['→', '←', '↓', '↑'], 12: ['→', '←'], 15: ['↺', '↻'], lat: ['To front', 'To back'] }[m]}
+  <div class="linha">
+    <span id={id} class="rot">Direction</span>
+    <div class="flex items-center gap-2">
+      <div class="seg" style="--n: {nomes.length}" role="radiogroup" aria-labelledby={id}>
+        <span class="ind" style="transform: translateX({Math.min(valor, nomes.length - 1) * 100}%)" aria-hidden="true"></span>
+        {#each nomes as nome, i}
+          <label title={nome}><input type="radio" name={id} class="sr-only" checked={valor === i} aria-label={nome}
+                                     onchange={() => mudar(i)}>{curto?.[i] ?? nome}</label>
+        {/each}
+      </div>
+      <Ack {a} />
+    </div>
+  </div>
+{/snippet}
+
+{#snippet corLivre()}
+  <div class="livre-painel" transition:abrir>
+    <span class="previa" style="background: rgb({rgbLivre.join(',')})" aria-hidden="true"></span>
+    <div class="flex min-w-0 flex-1 flex-col gap-2">
+      <label class="flex items-center gap-3"><span class="w-[76px] flex-none text-[13px] font-semibold">Hue</span>
+        <input type="range" class="faixa matiz" min="0" max="359" bind:value={livre.h} onchange={aplicarLivre}></label>
+      <label class="flex items-center gap-3"><span class="w-[76px] flex-none text-[13px] font-semibold">Saturation</span>
+        <input type="range" class="faixa sat" min="0" max="100" bind:value={livre.s} onchange={aplicarLivre}
+               style="--forte: rgb({hueRgb(livre.h).join(',')})"></label>
+    </div>
+  </div>
+{/snippet}
+
+<style>
+  .kb-luz { max-height: 210px; width: auto; max-width: 100%; filter: drop-shadow(0 6px 10px rgba(15,23,42,.08)); }
+
+  /* clip: a lista fechada do Sound (largura do nome mais longo) não pode criar rolagem horizontal */
+  .painel { display: grid; grid-template-columns: minmax(0, 1fr) 392px; gap: 40px; align-items: start; overflow-x: clip; overflow-clip-margin: 16px; }
+
+  /* miniaturas de largura fixa: cabem quantas a janela permitir, sem esticar */
+  .grade { display: grid; grid-template-columns: repeat(auto-fill, 128px); gap: 14px 12px; }
+  .ef { display: flex; flex-direction: column; gap: 6px; padding: 4px; margin: -4px; border-radius: 10px; text-align: left; transition: background .15s var(--ease); }
+  .ef .mini { display: block; padding: 6px; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 1px #e2e8f0; transition: box-shadow .2s var(--ease); }
+  .ef:hover .mini { box-shadow: inset 0 0 0 1px #94a3b8; }
+  .ef[aria-checked="true"] .mini { box-shadow: inset 0 0 0 2px #020617; }
+  .ef .nome { font-size: 15px; line-height: 20px; color: #334155; padding: 0 2px; }
+  .ef[aria-checked="true"] .nome { color: #020617; font-weight: 600; }
+  .ef:active .mini { transform: scale(.98); }
+  .ef:focus-visible { outline: 2px solid #020617; outline-offset: 0; }
+
+  .ajustes { border-top: 1px solid #e2e8f0; margin-top: 32px; }
+  .linha { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #e2e8f0; min-height: 61px; }
+  .rot { font-size: 15px; font-weight: 600; }
+  .nota { font-size: 13px; color: #475569; padding-top: 10px; }
+
+  .amostras { display: flex; flex-wrap: wrap; gap: 6px; max-width: 222px; }
+  .am { position: relative; width: 28px; height: 28px; border-radius: 999px; background: var(--c, #fff); box-shadow: inset 0 0 0 1px rgba(2,6,23,.18);
+        display: grid; place-items: center; transition: transform .15s var(--ease); }
+  .am::after { content: ''; position: absolute; inset: -4px; border-radius: inherit; border: 2px solid transparent; transition: border-color .2s var(--ease); }
+  .am:hover::after { border-color: #94a3b8; }
+  .am[aria-checked="true"]::after { border-color: #020617; }
+  .am:active { transform: scale(.92); }
+  .am:focus-visible { outline: none; }
+  .am:focus-visible::after { border-color: #020617; border-style: dashed; }
+  .am.multi { background: conic-gradient(#ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444); }
+  .am.livre:not([style*="--c"]) { background: #fff; box-shadow: inset 0 0 0 2px #64748b; }
+  .am.livre svg { width: 14px; height: 14px; fill: none; stroke: #334155; stroke-width: 1.8; stroke-linecap: round; }
+
+  .livre-painel { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid #e2e8f0; }
+  .previa { width: 40px; height: 40px; border-radius: 999px; flex: none; box-shadow: inset 0 0 0 1px rgba(2,6,23,.18); }
+
+  .girando { width: 16px; height: 16px; fill: none; stroke: #020617; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 26 100; transform-origin: 8px 8px; animation: spin .7s linear infinite; }
+  .cartoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 10px 0 4px; }
+  .cartao { position: relative; display: flex; flex-direction: column; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px #e2e8f0; transition: box-shadow .2s var(--ease); }
+  .cartao:hover { box-shadow: inset 0 0 0 1px #94a3b8; }
+  .cartao.on { box-shadow: inset 0 0 0 2px #020617; }
+  .cartao .escolha { display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 40px; border-radius: 12px; text-align: left; }
+  .cartao .escolha:focus-visible { outline: 2px solid #020617; outline-offset: 2px; }
+  .cartao .escolha:active .mini { transform: scale(.98); }
+  .cartao .mini { display: block; transition: transform .12s var(--ease); }
+  .cartao .nome { font-size: 15px; color: #334155; }
+  .cartao .detalhe { margin-top: -6px; font-size: 13px; font-weight: 400; color: #475569; }
+  .cartao.on .nome { color: #020617; font-weight: 600; }
+  .cartao .editar { position: absolute; right: 4px; bottom: 6px; min-height: 24px; padding: 4px 6px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; color: #020617; text-decoration: underline; text-decoration-color: #94a3b8; text-underline-offset: 3px; }
+  .cartao .editar:hover { text-decoration-color: #020617; }
+  .vazio { display: grid; place-items: center; aspect-ratio: 19.4 / 6.6; border-radius: 6px; background: #e2e8f0; color: #64748b; font-size: 20px; font-weight: 600; }
+
+  .seg { position: relative; justify-self: start; display: inline-grid; grid-template-columns: repeat(var(--n), minmax(48px, auto)); height: 40px; border: 2px solid #020617; border-radius: 8px; overflow: hidden; background: #fff; }
+  .seg .ind { position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% / var(--n)); background: #020617; transition: transform .3s var(--spring); }
+  .seg[role="tablist"] { grid-template-columns: repeat(2, 112px); }
+  .seg label, .seg button { position: relative; display: flex; align-items: center; justify-content: center; padding: 0 10px; font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: color .2s var(--ease); }
+  .seg label:has(:checked), .seg button[aria-selected="true"] { color: #fff; }
+  .seg label:has(:focus-visible) { outline: 2px solid #020617; outline-offset: 2px; border-radius: 6px; z-index: 1; }
+  .seg button:focus-visible { outline: 2px solid #020617; outline-offset: 2px; border-radius: 6px; z-index: 1; }
+  .seg:has(label) { grid-template-columns: repeat(var(--n), 1fr); }
+
+  .faixa { -webkit-appearance: none; appearance: none; width: 100%; height: 24px; background: transparent; cursor: pointer; margin: 0; }
+  .faixa::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, #020617 var(--p), rgba(100,116,139,.28) var(--p)); }
+  .faixa::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 999px;
+    background: #fff; border: 2px solid #020617; box-shadow: 0 1px 3px rgba(15,23,42,.2); transition: transform .2s var(--spring); }
+  .faixa:active::-webkit-slider-thumb { transform: scale(1.15); }
+  .faixa:focus-visible { outline: none; }
+  .faixa:focus-visible::-webkit-slider-thumb { outline: 2px solid #020617; outline-offset: 2px; }
+  /* matiz e saturação: o trilho mostra a própria cor (é dado, não enfeite) */
+  .faixa.matiz::-webkit-slider-runnable-track { background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+  .faixa.sat::-webkit-slider-runnable-track { background: linear-gradient(to right, #fff, var(--forte)); box-shadow: inset 0 0 0 1px rgba(2,6,23,.15); }
+  .pontas { display: flex; justify-content: space-between; padding-right: 64px; font-size: 13px; color: #475569; }
+
+  .btn { position: relative; display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 16px; border-radius: 8px; white-space: nowrap;
+         border: 2px solid #64748b; background: #fff; color: #020617; font-size: 15px; font-weight: 600; transition: border-color .15s var(--ease); }
+  .btn:hover { border-color: #020617; }
+  .btn:active { transform: scale(.98); }
+  .sinc { gap: 8px; padding: 0 12px 0 10px; }
+  .sinc[aria-pressed="true"] { border-color: #020617; }
+  .sinc:focus-visible { outline: 2px solid #020617; outline-offset: 2px; }
+  .caixa { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; border: 2px solid #64748b; transition: background .15s var(--ease), border-color .15s var(--ease); }
+  .sinc[aria-pressed="true"] .caixa { background: #020617; border-color: #020617; }
+  .caixa svg { width: 14px; height: 14px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .am-mini { width: 16px; height: 16px; border-radius: 999px; background: var(--c, #fff); box-shadow: inset 0 0 0 1px rgba(2,6,23,.18); }
+  .am-mini.multi { background: conic-gradient(#ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444); }
+</style>

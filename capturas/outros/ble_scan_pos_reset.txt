@@ -1,0 +1,9 @@
+   0.28  XX:XX:XX:EE:96:95  nome='K86BT 5.0_1'  rssi=-56  servicos=[]  fab={}
+   1.35  XX:XX:XX:EE:96:95  nome='K86BT 5.0_1'  rssi=-58  servicos=['00001812-0000-1000-8000-00805f9b34fb']  fab={6: '030080'}
+   3.36  XX:XX:XX:EE:96:95  nome='K86BT 5.0_1'  rssi=-62  servicos=['00001812-0000-1000-8000-00805f9b34fb']  fab={6: '030080'}
+   4.65  XX:XX:XX:EE:96:95  nome='K86BT 5.0_1'  rssi=-56  servicos=['00001812-0000-1000-8000-00805f9b34fb']  fab={6: '030080'}
+   5.84  XX:XX:XX:EE:96:95  nome='K86BT 5.0_1'  rssi=-58  servicos=['00001812-0000-1000-8000-00805f9b34fb']  fab={6: '030080'}
+   7.96  XX:XX:XX:EE:96:95  nome='K86BT 5.0_1'  rssi=-60  servicos=['00001812-0000-1000-8000-00805f9b34fb']  fab={6: '030080'}
+   9.26  XX:XX:XX:EE:96:95  nome='K86BT 5.0_1'  rssi=-56  servicos=['00001812-0000-1000-8000-00805f9b34fb']  fab={6: '030080'}
+  10.91  XX:XX:XX:EE:96:95  nome='K86BT 5.0_1'  rssi=-60  servicos=['00001812-0000-1000-8000-00805f9b34fb']  fab={6: '030080'}
+FIM

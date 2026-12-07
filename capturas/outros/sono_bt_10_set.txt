@@ -1,0 +1,6 @@
+0.1  chegou 06 66 0f 01 00 00 00 00
+0.1  chegou 06 66 0f 01 00 00 00 00
+0.3  chegou 06 66 0f 00 00 00 00 00
+0.3  chegou 06 66 0f 00 00 00 00 00
+1.6  sono gravado: 92 0a 00 b4 00 54 06 54 06 -- agora só escutando
+2.7  teste final: 80 14 01

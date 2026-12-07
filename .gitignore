@@ -1,0 +1,17 @@
+# Dependências e saídas de build (o app/.gitignore cobre o resto do app)
+node_modules/
+dist/
+target/
+__pycache__/
+*.pyc
+
+# Código extraído do app oficial (propriedade da Attack Shark): gerar localmente
+scripts/engenharia_reversa/*.js
+scripts/engenharia_reversa/*.asm
+
+# Sistema e editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

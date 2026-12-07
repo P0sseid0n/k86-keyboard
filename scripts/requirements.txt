@@ -1,0 +1,6 @@
+pillow
+# só para scripts/ble_scan.py:
+bleak
+# só para scripts/engenharia_reversa:
+capstone
+pefile

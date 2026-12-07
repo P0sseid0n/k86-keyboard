@@ -1,0 +1,4 @@
+gancho=19730119 erro=0
+1.47  vk=0x7C  F13
+1.58  vk=0x7D  F14
+FIM
