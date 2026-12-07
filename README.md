@@ -68,3 +68,6 @@ captures/
 | Color drawings | 1 = all green, 2 = 1–6/QWER/ASDF red, 3 = empty |
 | Screen | only the "Pato Baila" GIF |
 | Firmware | V114, screen OLEDV106 |
+
+## License
+[MIT](LICENSE). "Attack Shark" and "K86" are trademarks of their owners; this project only documents how to talk to the hardware.
