@@ -5,7 +5,7 @@ import kb, hid, tela_direta as td
 from tela import rgb565_colunas, bbox
 
 
-def enviar_gif(frames, atraso, pausa=0.3, intervalo=0.00032, rect=None):  # padrão seguro validado (CUIDADOS.md)
+def enviar_gif(frames, atraso, pausa=0.3, intervalo=0.00032, rect=None):  # padrão seguro validado (SAFETY.md)
     p = kb.pick("PID_4015&MI_02"); d = hid.Hid(p)
     rect = rect or bbox(frames)
     dados = [rgb565_colunas(f, rect) for f in frames]; total = len(frames)

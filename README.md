@@ -1,66 +1,70 @@
-# K86-Teclado
+# k86-keyboard
 
-Mapeamento completo do teclado **Attack Shark K86RGB** pelo cabo USB, pelo receptor 2.4G e pelo Bluetooth (12–14/11/2026): protocolo, scripts, backups e medições. A base para construir um app próprio no lugar do app oficial.
+A complete map of the **Attack Shark K86RGB** keyboard over the USB cable, the 2.4G receiver and Bluetooth (2026-11-12 to 11-14): protocol, scripts, backups and measurements. It is the foundation for our own app to replace the official one.
 
-## Por onde começar
-| Arquivo | Conteúdo |
+> Unofficial project, not affiliated with Attack Shark or ROYUAN. Some commands write to the keyboard's flash or can erase it: read [SAFETY.md](docs/SAFETY.md) before sending anything.
+
+## Where to start
+| File | Contents |
 |---|---|
-| [PROTOCOLO.md](docs/PROTOCOLO.md) | **Todos os comandos**: luzes, tela, teclas, camada Fn, macros, opções, ajustes, avisos do teclado, com o que foi testado ou não |
-| [FUNCIONALIDADES.md](docs/FUNCIONALIDADES.md) | O que o app próprio pode oferecer além do oficial, e a ordem sugerida de desenvolvimento |
-| [CUIDADOS.md](docs/CUIDADOS.md) | Comandos perigosos, limites da flash, ritmos seguros e incidentes |
-| [SCRIPTS.md](docs/SCRIPTS.md) | O que cada script faz e como rodar |
-| [REFERENCIAS.md](docs/REFERENCIAS.md) | Documentação externa e localização do código do app oficial |
+| [PROTOCOL.md](docs/PROTOCOL.md) | **Every command**: lights, screen, keys, Fn layer, macros, options, settings, keyboard events, with what was tested and what was not |
+| [FEATURES.md](docs/FEATURES.md) | What our own app can offer beyond the official one, and the suggested development order |
+| [SAFETY.md](docs/SAFETY.md) | Dangerous commands, flash limits, safe pacing and incidents |
+| [SCRIPTS.md](docs/SCRIPTS.md) | What each script does and how to run it |
+| [REFERENCES.md](docs/REFERENCES.md) | External documentation and where the official app's code lives |
 
-## Pastas
+The code (scripts and app) still uses Portuguese names and comments; [SCRIPTS.md](docs/SCRIPTS.md) has a short glossary. The app's interface is in English.
+
+## Folders
 ```
-docs/                     protocolo, cuidados, funcionalidades, scripts e referências
-app/                      app próprio (Tauri 2 + Svelte)
-design/                   protótipos HTML da interface do app
-scripts/                  ferramentas em Python (USB direto via ctypes); dependências em requirements.txt
-  engenharia_reversa/     buscas no bundle do app oficial e no iot_driver
+docs/                     protocol, safety, features, scripts and references
+app/                      our own app (Tauri 2 + Svelte)
+design/                   HTML prototypes of the app's interface
+scripts/                  Python tools (direct USB via ctypes); dependencies in requirements.txt
+  reverse_engineering/    searches in the official app's bundle and in iot_driver
 backups/
-  teclas/                 mapa de fábrica (matriz_137.bin), camada Fn de fábrica (fn_144_idx0.bin), perfis
-  cor_por_tecla/          desenhos (o 2 tem 1–6, QWER, ASDF em vermelho)
-  estado/                 retratos completos: antes, depois do reset, restaurado
-  tela/                   GIF "Pato Baila" (104 quadros, 20 ms) e dados do app
-  usb/                    descritor de configuração USB
-capturas/
-  avisos/                 avisos do teclado capturados nos testes (ev1..ev14: cabo, 2.4G, Bluetooth, Fn + 1–4, Fn + Esc/Backspace segurados)
-  taxa/                   medições da taxa de envio (cabo e 2.4G, 1000 Hz e 125 Hz)
-  outros/                 teclas, bateria, sono, Fn + 1–4, scan BLE, varredura de leituras, imagens de diagnóstico
+  keymap/                 factory key map (matriz_137.bin), factory Fn layer (fn_144_idx0.bin), profiles
+  per_key_color/          drawings (number 2 has 1–6, QWER, ASDF in red)
+  state/                  full snapshots: before, after the reset, restored
+  screen/                 "Pato Baila" GIF (104 frames, 20 ms) and app data
+  usb/                    USB configuration descriptor
+captures/
+  events/                 keyboard events captured in the tests (ev1..ev15: cable, 2.4G, Bluetooth, Fn + 1–4, Fn + Esc/Backspace held)
+  polling_rate/           polling rate measurements (cable and 2.4G, 1000 Hz and 125 Hz)
+  misc/                   keys, battery, sleep, Fn + 1–4, BLE scan, read scan, diagnostic images
 ```
 
-## Resumo do que foi mapeado
-- **Luz principal**: modos 1–24, 66, velocidade, brilho, cor e direções ✅
-- **Luz lateral**: modos 0–5 ✅
-- **Luz reativa ao vivo**: cor da tela e 32 barras de música ✅
-- **Cor por tecla**: 3 desenhos ✅
-- **Luz animada por tecla** (modo 66, o app oficial não oferece) ✅
-- **Tela 240×135**: imagens fixas, GIF, relógio, idioma e limpeza; envio cerca de 14× mais rápido que o app oficial ✅
-- **Mapa de teclas**: tecla por tecla e inteiro ✅
-- **Camada Fn**: gravável pelo cmd 16; o app oficial usa o 21, que o K86 ignora ✅
-- **Botão giratório** ✅
-- **Macros**: 50 espaços, 3 modos ✅
-- **Opções** (trava do Win, WASD/setas, ledOff/economia), perfil, debounce, Auto-OS ✅
-- **Avisos do teclado para o PC**: atalhos Fn, gravação, limpeza da tela, "abrir programa" ✅
-- **Reset de fábrica**: o que muda e o que não muda ✅
-- **Sem fio**: reconhecimento do modo (cabo / 2.4G / Bluetooth); luzes, macros, mapa, camada Fn e avisos pelo receptor 2.4G e pelo Bluetooth; bateria ✅. Tela: só pelo cabo (Bluetooth aceita imagem fixa às cegas; GIF pelo Bluetooth e qualquer imagem pelo 2.4G travam em 100%)
-- **Não funciona pelo cabo**: taxa de envio (nem sem fio), sono, canais sem fio (Fn + 1–4); a bateria pelo cabo fica congelada ❌
-- **Auditoria estática** (14/11, subagente Fable 5.2): formatos conferidos com o código do app novo; correções aplicadas nos documentos e scripts
+## Summary of what was mapped
+- **Main light**: modes 1–24, 66, speed, brightness, color and directions ✅
+- **Side light**: modes 0–5 ✅
+- **Live reactive light**: screen color and 32 music bars ✅
+- **Per-key color**: 3 drawings ✅
+- **Per-key animated light** (mode 66, not offered by the official app) ✅
+- **240×135 screen**: still images, GIF, clock, language and wipe; sending about 14× faster than the official app ✅
+- **Key map**: key by key and whole ✅
+- **Fn layer**: writable with cmd 16; the official app uses cmd 21, which the K86 ignores ✅
+- **Rotary knob** ✅
+- **Macros**: 50 slots, 3 modes ✅
+- **Options** (Win lock, WASD/arrows, ledOff/power saving), profile, debounce, Auto-OS ✅
+- **Keyboard events to the PC**: Fn shortcuts, flash writes, screen wipe, "open program" ✅
+- **Factory reset**: what changes and what does not ✅
+- **Wireless**: mode detection (cable / 2.4G / Bluetooth); lights, macros, key map, Fn layer and events through the 2.4G receiver and over Bluetooth; battery ✅. Screen: cable only (Bluetooth accepts a still image blind; a GIF over Bluetooth and any image over 2.4G get stuck at 100%)
+- **Does not work over the cable**: polling rate (not wireless either), sleep, wireless channels (Fn + 1–4); the battery reading over the cable stays frozen ❌
+- **Static audit** (11/14, Fable 5.2 subagent): formats checked against the new app's code; fixes applied to the documents and scripts
 
-## Estado do teclado ao fechar o mapeamento (13/11/2026)
-| Item | Valor |
+## Keyboard state when the mapping was finished (2026-11-13)
+| Item | Value |
 |---|---|
-| Luz principal | branco fixo `87 01 04 04 07 B4 B4 B4` |
-| Luz lateral | **branca fixa** `88 01 00 04 07 FF FF FF` |
-| Opções | `86 00 02 00 00` |
-| Perfil | 0 |
+| Main light | static white `87 01 04 04 07 B4 B4 B4` |
+| Side light | **static white** `88 01 00 04 07 FF FF FF` |
+| Options | `86 00 02 00 00` |
+| Profile | 0 |
 | Debounce | 1 |
-| Taxa | 1000 Hz (sem efeito real) |
-| Sono | 180/180/1620/1620 s |
-| Auto-OS | desligado |
-| Mapa e camada Fn | de fábrica |
-| Macros | vazias |
-| Desenhos de cor | 1 = todo verde, 2 = 1–6/QWER/ASDF vermelhos, 3 = vazio |
-| Tela | só o GIF "Pato Baila" |
-| Firmware | V114, tela OLEDV106 |
+| Polling rate | 1000 Hz (no real effect) |
+| Sleep | 180/180/1620/1620 s |
+| Auto-OS | off |
+| Key map and Fn layer | factory |
+| Macros | empty |
+| Color drawings | 1 = all green, 2 = 1–6/QWER/ASDF red, 3 = empty |
+| Screen | only the "Pato Baila" GIF |
+| Firmware | V114, screen OLEDV106 |

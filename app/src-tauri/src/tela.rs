@@ -1,4 +1,4 @@
-//! Tela 240×135 (PROTOCOLO.md §12): galeria do app, registro do que foi mandado para cada lugar
+//! Tela 240×135 (PROTOCOL.md §12): galeria do app, registro do que foi mandado para cada lugar
 //! e o que o envio precisa. O teclado não devolve as imagens, então o app lembra o que mandou.
 //! O envio em si roda na thread do teclado (`teclado.rs`, bloco "tela").
 

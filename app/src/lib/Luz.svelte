@@ -36,7 +36,7 @@
   const dir = $derived(luz.opcao >> 4);
   const desenhoN = $derived((luz.opcao >> 4) & 3);
   const estilo = $derived(Math.min(2, luz.opcao >> 4));
-  // música e cor da tela apagam a lateral (PROTOCOLO.md §5)
+  // música e cor da tela apagam a lateral (PROTOCOL.md §5)
   const lateralApagada = $derived([20, 21, 22].includes(luz.modo));
   const NOMES_FORA = { 21: 'Screen color', 23: 'Train', 24: 'Fireworks' };
 
@@ -182,7 +182,7 @@
 
   function escolherEfeitoLateral(e) {
     if (e.m === lat.modo) return;
-    // brilho 0 apaga a lateral; de 1 a 4 parecem quase iguais (PROTOCOLO.md §5), então fica no 4
+    // brilho 0 apaga a lateral; de 1 a 4 parecem quase iguais (PROTOCOL.md §5), então fica no 4
     const campos = { modo: e.m, brilho: lat.brilho || 4 };
     if (e.m === 5) campos.opcao = lat.opcao & 15;      // na cobra, o nibble alto 1 apaga a lateral
     if (e.m === 3) campos.opcao = 8;                   // neon: o app oficial grava multicolorida

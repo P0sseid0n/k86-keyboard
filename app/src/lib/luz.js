@@ -1,4 +1,4 @@
-// Tabelas em PROTOCOLO.md §4 e §5. A simulação dos efeitos (prévia e miniaturas da seção Lighting)
+// Tabelas em PROTOCOL.md §4 e §5. A simulação dos efeitos (prévia e miniaturas da seção Lighting)
 // é uma aproximação feita a olho: mostra a ideia de cada efeito, não o quadro exato do teclado.
 
 const MODOS = {
@@ -68,7 +68,7 @@ export function paraLed(rgb) {
   return c ? [...c.led] : rgb.map(v => Math.round(255 * Math.pow(v / 255, GAMA)));
 }
 // RGB do LED → cor da tela (o inverso)
-// O firmware rebaixa o cinza/branco (R = G = B) acima de B4 para B4 B4 B4 (PROTOCOLO.md §4): esse é o branco
+// O firmware rebaixa o cinza/branco (R = G = B) acima de B4 para B4 B4 B4 (PROTOCOL.md §4): esse é o branco
 // mais forte que o teclado acende, então aparece como White
 export function daLed(rgb) {
   if (rgb[0] === rgb[1] && rgb[1] === rgb[2] && rgb[0] >= 0xB4) return [255, 255, 255];
@@ -78,7 +78,7 @@ export function daLed(rgb) {
 
 // cor: aceita cor; vel: tem velocidade; dir: direções (nibble alto); reage: precisa de tecla apertada
 export const EFEITOS = [
-  // o K86 não tem modo desligado: "Off" é o brilho 0 no efeito atual (PROTOCOLO.md §4)
+  // o K86 não tem modo desligado: "Off" é o brilho 0 no efeito atual (PROTOCOL.md §4)
   { m: 'off', nome: 'Off', desligado: true },
   { m: 1, nome: 'Static', cor: true },
   { m: 2, nome: 'Breathing', cor: true, vel: true },
@@ -104,10 +104,10 @@ export const EFEITOS = [
 ];
 export const efeitoDe = m => EFEITOS.find(e => e.m === (m === 22 ? 20 : m === 13 || m === 66 ? 'custom' : m));
 
-// estilos da música (nibble alto): PROTOCOLO.md §6
+// estilos da música (nibble alto): PROTOCOL.md §6
 export const ESTILOS = ['Standing', 'Falling', 'Crossed'];
 
-// luz lateral, cmd 8 (PROTOCOLO.md §5): a velocidade é direta (4 = mais rápida)
+// luz lateral, cmd 8 (PROTOCOL.md §5): a velocidade é direta (4 = mais rápida)
 export const LATERAIS = [
   { m: 0, nome: 'Off' },
   { m: 1, nome: 'Static', cor: true },
@@ -119,15 +119,15 @@ export const LATERAIS = [
 export const lateralDe = m => LATERAIS.find(e => e.m === m);
 
 // a velocidade da luz principal vai ao contrário: 0 = mais rápida. Provisório: a ordem real ainda
-// não foi medida (PROTOCOLO.md §4, teste vel_rampa.py); por ora vale 4 − velocidade, de 0 a 4.
+// não foi medida (PROTOCOL.md §4, teste vel_rampa.py); por ora vale 4 − velocidade, de 0 a 4.
 export const velTela = bruta => 4 - Math.min(4, bruta);
 export const velBruta = tela => 4 - tela;
 
-// paleta da lateral pelo Fn + V (nibble 0–6), aproximada: PROTOCOLO.md §5
+// paleta da lateral pelo Fn + V (nibble 0–6), aproximada: PROTOCOL.md §5
 const PALETA_LATERAL = [[239, 68, 68], [249, 115, 22], [234, 179, 8], [34, 197, 94], [6, 182, 212], [37, 99, 235], [217, 70, 239]];
 
 // cor da luz: [r,g,b] ou null (multicolorida); nibble de paleta vira o RGB da amostra.
-// Música: nibble 4 = cor escolhida, 0 = multicolorida (PROTOCOLO.md §6).
+// Música: nibble 4 = cor escolhida, 0 = multicolorida (PROTOCOL.md §6).
 export function corDe(l, lateral = false) {
   const t = l.opcao & 15;
   if (t === 8) return null;

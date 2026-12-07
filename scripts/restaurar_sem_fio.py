@@ -1,7 +1,7 @@
 """Restaura pelo receptor 2.4G: os 3 desenhos de cor por tecla, a luz principal e o debounce, a partir de um retrato.
-Uso: restaurar_sem_fio.py nome  (lê ../backups/estado/estado_<nome>.json)"""
+Uso: restaurar_sem_fio.py nome  (lê ../backups/state/estado_<nome>.json)"""
 import sys, time, json, sem_fio as sf, estado, lateral, tela_direta as td
-e = json.load(open('../backups/estado/estado_%s.json' % sys.argv[1])); d = sf.conectar()
+e = json.load(open('../backups/state/estado_%s.json' % sys.argv[1])); d = sf.conectar()
 def luz(b): m = bytearray(64); m[:8] = bytes(b); lateral.ck8(m); d.set(m); time.sleep(1.5)
 for k in range(3):
     alvo = bytes.fromhex(e['desenho%d' % (k + 1)])[:384]

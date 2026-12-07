@@ -1,5 +1,5 @@
 //! Backups do teclado: retratos guardados como .json na pasta do app (`backups/`).
-//! O que entra e por quê: PROTOCOLO.md §4–§13. As imagens da tela ficam de fora: o teclado não as devolve.
+//! O que entra e por quê: PROTOCOL.md §4–§13. As imagens da tela ficam de fora: o teclado não as devolve.
 
 use crate::knob::PerfilKnob;
 use serde::{Deserialize, Serialize};

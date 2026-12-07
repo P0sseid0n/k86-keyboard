@@ -1,4 +1,4 @@
-// Imagens para a tela 240×135 do K86 (PROTOCOLO.md §12): decodificar, enquadrar, codificar em RGB565.
+// Imagens para a tela 240×135 do K86 (PROTOCOL.md §12): decodificar, enquadrar, codificar em RGB565.
 
 export const W = 240, H = 135;
 export const MAX_QUADROS = 122;

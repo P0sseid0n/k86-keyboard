@@ -1,4 +1,4 @@
-//! Só a thread `Trabalhador` fala com o teclado; interface e avisos põem trabalhos na fila. Protocolo: PROTOCOLO.md.
+//! Só a thread `Trabalhador` fala com o teclado; interface e avisos põem trabalhos na fila. Protocolo: PROTOCOL.md.
 
 use crate::hid::{self, Dispositivo, ESCREVER, LER};
 use serde::Serialize;
@@ -63,7 +63,7 @@ fn hid_para_codigo(u: u8) -> Option<String> {
     Some(s.to_string())
 }
 
-/// Índice da matriz → código do navegador, pelo mapa de fábrica (backups/teclas/matriz_137.bin).
+/// Índice da matriz → código do navegador, pelo mapa de fábrica (backups/keymap/matriz_137.bin).
 /// 384 bytes (128 teclas × RGB, pela ordem da matriz) → { código: "rrggbb" }.
 fn cores_por_codigo(d: &[u8]) -> Value {
     let m: serde_json::Map<String, Value> = (0..128).filter_map(|i| {
@@ -345,7 +345,7 @@ impl Comum {
         (self.emitir)(v);
     }
 
-    /// Avisos do teclado: PROTOCOLO.md §14.
+    /// Avisos do teclado: PROTOCOL.md §14.
     fn aviso(self: &Arc<Self>, a: &[u8], geracao: u64) {
         if geracao != self.geracao.load(Ordering::SeqCst) || a.len() < 4 || a[0] != 5 { return; }
         let a4 = [a[0], a[1], a[2], a[3]];
@@ -553,7 +553,7 @@ impl Trabalhador {
         if let Some(r) = self.ler(&[136]) { self.c.estado.lock().unwrap().lateral = luz(r); }
     }
 
-    /// Luz principal (`cmd` 7) ou lateral (8): grava e relê para conferir (PROTOCOLO.md §4 e §5).
+    /// Luz principal (`cmd` 7) ou lateral (8): grava e relê para conferir (PROTOCOL.md §4 e §5).
     /// `ler_desenho`: no modo 13, lê o desenho exibido (8 leituras, ~1 s, o teclado fica parado) para a miniatura.
     /// Só quando o app ainda não conhece aquele desenho.
     fn mudar_luz(&mut self, cmd: u8, l: &Luz, ler_desenho: bool) -> Value {
@@ -595,7 +595,7 @@ impl Trabalhador {
         json!({ "ok": ok, "estado": self.c.estado() })
     }
 
-    /// Luz animada por tecla (PROTOCOLO.md §9, scripts/luzgif.py): modo 66, [24] e 7 páginas [25] por quadro.
+    /// Luz animada por tecla (PROTOCOL.md §9, scripts/luzgif.py): modo 66, [24] e 7 páginas [25] por quadro.
     fn gravar_animacao(&mut self, quadros: &[HashMap<String, String>], pausa: u8, brilho: u8) -> Value {
         if self.link.is_none() || quadros.is_empty() || quadros.len() > 255 { return json!({ "ok": false, "estado": self.c.estado() }); }
         // o teclado para de responder durante o envio: a tela mostra o andamento (quadro a quadro)
@@ -628,7 +628,7 @@ impl Trabalhador {
         json!({ "ok": ok, "estado": self.c.estado() })
     }
 
-    /// Música (cmd 13): 32 barras de 0 a 6, sem gravar na flash (PROTOCOLO.md §6).
+    /// Música (cmd 13): 32 barras de 0 a 6, sem gravar na flash (PROTOCOL.md §6).
     fn barras(&mut self, b: &[u8; 32]) {
         if self.c.flash.lock().unwrap().gravando { return; }
         let Some(l) = self.link.as_mut() else { return };
@@ -706,7 +706,7 @@ impl Trabalhador {
                 a[k] == cod
             }).unwrap_or(false);
             if ja { continue; }
-            // CUIDADOS.md: ~0,5 s entre gravações de tecla, senão as primeiras se perdem
+            // SAFETY.md: ~0,5 s entre gravações de tecla, senão as primeiras se perdem
             if gravou { dormir(500); }
             let mut m = msg(&[19, p - 1, i, 0, 0, 0, 0]);
             m[8..12].copy_from_slice(&cod);
@@ -790,7 +790,7 @@ impl Trabalhador {
         true
     }
 
-    // ---------- backup e restauração (PROTOCOLO.md §4–§13) ----------
+    // ---------- backup e restauração (PROTOCOL.md §4–§13) ----------
 
     fn progresso(&self, acao: &str, feito: usize, total: usize) {
         (self.c.emitir)(json!({ "t": "backup", "acao": acao, "p": feito as f64 / total.max(1) as f64 }));
@@ -1097,7 +1097,7 @@ impl K86 {
     }
 }
 
-// ---------- tela 240×135 (PROTOCOLO.md §12): só pelo cabo ----------
+// ---------- tela 240×135 (PROTOCOL.md §12): só pelo cabo ----------
 
 const SO_CABO: &str = "Connect the USB cable to send to the screen.";
 const CABO_CAIU: &str = "The cable connection dropped. Send again.";
@@ -1113,7 +1113,7 @@ impl Trabalhador {
         (self.c.emitir)(json!({ "t": "tela", "feito": feito, "total": total }));
     }
 
-    /// Ritmo seguro medido (CUIDADOS.md): ≥0,5 s antes do anúncio, 0,32 ms por pacote, 0,3 s entre quadros.
+    /// Ritmo seguro medido (SAFETY.md): ≥0,5 s antes do anúncio, 0,32 ms por pacote, 0,3 s entre quadros.
     fn enviar_tela(&mut self, e: crate::tela::Envio) -> Result<(), &'static str> {
         let d = self.tela_dispositivo().ok_or(SO_CABO)?;
         self.esperar_gravacao();

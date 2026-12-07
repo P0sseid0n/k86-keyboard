@@ -1,4 +1,4 @@
-//! Música com o som real do PC (PROTOCOLO.md §6): quando a luz principal está no modo Música (20 ou 22),
+//! Música com o som real do PC (PROTOCOL.md §6): quando a luz principal está no modo Música (20 ou 22),
 //! captura o que toca na saída de som (WASAPI loopback), calcula o espectro e manda 32 barras de 0 a 6
 //! a cada 40 ms (cmd 13, sem gravar na flash). O teclado não ouve o som sozinho: só funciona com o app aberto.
 

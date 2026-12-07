@@ -8,7 +8,7 @@ import tela
 # conexão reaproveitada (como o Electron do app), mas no ritmo lento do app: ~10 ms por pacote
 
 p = kb.pick("PID_4015&MI_02")
-fr = tela.quadros_gif(__import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "..", "backups", "tela", "pato_baila.gif"))
+fr = tela.quadros_gif(__import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "..", "backups", "screen", "pato_baila.gif"))
 rect = tela.bbox(fr)
 dados = [tela.rgb565_colunas(f, rect) for f in fr]
 t0 = time.perf_counter()

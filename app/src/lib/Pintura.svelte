@@ -1,6 +1,6 @@
 <script>
   // Editor de cor por tecla: os 3 desenhos (modo 13, cmd 12) e a animação por tecla (modo 66, cmds 24/25).
-  // Pinta no app e grava só no "Save to keyboard": cada gravação pisca o teclado e ocupa a flash (CUIDADOS.md).
+  // Pinta no app e grava só no "Save to keyboard": cada gravação pisca o teclado e ocupa a flash (SAFETY.md).
   // Papel da tela em .deslop/taste.md.
   import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
@@ -15,7 +15,7 @@
   let { tipo = 'desenho', inicio = 0, aoSair } = $props();
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const MAX_QUADROS = 16;                   // provisório: só 4 quadros foram testados (PROTOCOLO.md §9)
+  const MAX_QUADROS = 16;                   // provisório: só 4 quadros foram testados (PROTOCOL.md §9)
   const PRETO = [0, 0, 0];
   const U = 50, G = 5, PAD = 14;
   const TECLAS = layoutTeclas().map((t, i) => ({ ...t, i, px: PAD + t.x * U, py: PAD + t.y * U, pw: t.w * U - G, ph: U - G }));

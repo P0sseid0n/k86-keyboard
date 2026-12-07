@@ -1,7 +1,7 @@
 //! Botão giratório: o que cada gesto faz.
 //! As ações de fábrica (volume e mudo do Windows, play/pausa) ficam gravadas no mapa de teclas e
 //! funcionam sem o app. As ações do app gravam o código `06 80 00 n`: o teclado manda o aviso
-//! `05 80 00 n` e o app faz a ação (PROTOCOLO.md §10 e §14). Elas só funcionam com o app aberto.
+//! `05 80 00 n` e o app faz a ação (PROTOCOL.md §10 e §14). Elas só funcionam com o app aberto.
 
 use crate::audio::Audio;
 use serde::{Deserialize, Serialize};

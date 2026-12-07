@@ -14,8 +14,8 @@ def ler_tudo(d):
     return e
 if __name__ == "__main__":
     d = hid.Hid(kb.pick("PID_4015&MI_02")); e = ler_tudo(d)
-    json.dump(e, open(os.path.join(RAIZ, "estado", "estado_%s.json" % sys.argv[1]), "w"), indent=1)
+    json.dump(e, open(os.path.join(RAIZ, "state", "estado_%s.json" % sys.argv[1]), "w"), indent=1)
     for k, v in e.items():
         if k not in ("mapa0", "fn0", "macros", "desenho_atual_140"): print(k, v[:24])
-    print("mapa==fábrica", bytes.fromhex(e["mapa0"]) == open(os.path.join(RAIZ, "teclas", "matriz_137.bin"),"rb").read(), " fn==backup", bytes.fromhex(e["fn0"]) == open(os.path.join(RAIZ, "teclas", "fn_144_idx0.bin"),"rb").read())
+    print("mapa==fábrica", bytes.fromhex(e["mapa0"]) == open(os.path.join(RAIZ, "keymap", "matriz_137.bin"),"rb").read(), " fn==backup", bytes.fromhex(e["fn0"]) == open(os.path.join(RAIZ, "keymap", "fn_144_idx0.bin"),"rb").read())
     print("macros não vazias:", [i for i, v in e["macros"].items() if v.strip("0")])
