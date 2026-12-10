@@ -1,4 +1,4 @@
-//! Só a thread `Trabalhador` fala com o teclado; interface e avisos põem trabalhos na fila. Protocolo: PROTOCOL.md.
+//! Only the `Trabalhador` (worker) thread talks to the keyboard; the interface and events put jobs in its queue. Protocol: PROTOCOL.md.
 
 use crate::hid::{self, Dispositivo, ESCREVER, LER};
 use serde::Serialize;
@@ -21,7 +21,7 @@ fn msg(b: &[u8]) -> [u8; 64] {
     m
 }
 
-/// Luz principal (7) e lateral (8) usam o checksum no byte 8 (BIT8).
+/// Main light (7) and side strip (8) use the checksum in byte 8 (BIT8).
 fn msg8(b: &[u8]) -> [u8; 64] {
     let mut m = [0u8; 64];
     m[..b.len()].copy_from_slice(b);
@@ -30,7 +30,7 @@ fn msg8(b: &[u8]) -> [u8; 64] {
     m
 }
 
-/// Comandos com dados (9, 12, 16, 22): cabeçalho de 8 bytes (BIT7) + 56 bytes de dados.
+/// Commands with data (9, 12, 16, 22): 8-byte header (BIT7) + 56 bytes of data.
 fn pagina(cab: &[u8], dados: &[u8]) -> [u8; 64] {
     let mut m = msg(cab);
     m[8..8 + dados.len()].copy_from_slice(dados);
@@ -63,8 +63,8 @@ fn hid_para_codigo(u: u8) -> Option<String> {
     Some(s.to_string())
 }
 
-/// Índice da matriz → código do navegador, pelo mapa de fábrica (backups/keymap/matriz_137.bin).
-/// 384 bytes (128 teclas × RGB, pela ordem da matriz) → { código: "rrggbb" }.
+/// Matrix index → browser key code, from the factory map (backups/keymap/matriz_137.bin).
+/// 384 bytes (128 keys × RGB, in matrix order) → { code: "rrggbb" }.
 fn cores_por_codigo(d: &[u8]) -> Value {
     let m: serde_json::Map<String, Value> = (0..128).filter_map(|i| {
         Some((codigo_do_indice(i)?, json!(crate::backup::hex(d.get(3 * i..3 * i + 3)?))))
@@ -72,7 +72,7 @@ fn cores_por_codigo(d: &[u8]) -> Value {
     Value::Object(m)
 }
 
-/// Põe as cores { código: "rrggbb" } nos 384 bytes; códigos que o teclado não tem são ignorados.
+/// Puts the colors { code: "rrggbb" } into the 384 bytes; codes the keyboard does not have are ignored.
 fn aplicar_cores(d: &mut [u8], cores: &HashMap<String, String>) {
     for i in 0..128 {
         let Some(c) = codigo_do_indice(i) else { continue };
@@ -81,14 +81,14 @@ fn aplicar_cores(d: &mut [u8], cores: &HashMap<String, String>) {
     }
 }
 
-/// O firmware rebaixa o cinza/branco (R = G = B) acima de B4 para `B4 B4 B4` (medido em 03/12/2026:
-/// FF FF FF e C8 C8 C8 voltam B4 B4 B4; FF FF 00, FF FF 80 e 00 FF FF voltam iguais). Na conferência, isso não é falha.
+/// The firmware lowers gray/white (R = G = B) above B4 to `B4 B4 B4` (measured on 2026-12-03:
+/// FF FF FF and C8 C8 C8 come back as B4 B4 B4; FF FF 00, FF FF 80 and 00 FF FF come back unchanged). When verifying, this is not a failure.
 fn mesma_cor(mandada: &[u8], lida: &[u8]) -> bool {
     mandada == lida || (mandada.len() == 3 && lida.len() == 3
         && mandada[0] == mandada[1] && mandada[1] == mandada[2] && mandada[0] > 0xB4 && lida == [0xB4, 0xB4, 0xB4])
 }
 
-/// 384 bytes de desenho (128 × RGB): iguais, valendo a regra do branco em cada tecla.
+/// 384 drawing bytes (128 × RGB): equal, applying the white rule to each key.
 fn mesmo_desenho(mandado: &[u8], lido: &[u8]) -> bool {
     mandado.len() >= 384 && lido.len() >= 384 && (0..128).all(|i| mesma_cor(&mandado[3 * i..3 * i + 3], &lido[3 * i..3 * i + 3]))
 }
@@ -116,7 +116,7 @@ pub struct Luz {
 
 #[derive(Clone, Serialize, PartialEq)]
 pub struct Estado {
-    pub conn: String, // "cabo" | "24g" | "bt" | "off"
+    pub conn: String, // "cabo" (cable) | "24g" | "bt" | "off"
     pub sub: String,
     pub firmware: Option<String>,
     pub bateria: Option<u8>,
@@ -127,7 +127,7 @@ pub struct Estado {
     pub eco: bool,
     pub caps: bool,
     pub luz: Luz,
-    /// luz lateral (cmd 8 / leitura 136)
+    /// side strip (cmd 8 / read 136)
     pub lateral: Luz,
 }
 
@@ -172,9 +172,9 @@ trait Link: Send {
     fn nome(&self) -> &'static str;
     fn enviar(&mut self, m: &[u8; 64]) -> Result<(), String>;
     fn pedir(&mut self, m: &[u8; 64]) -> Option<[u8; 64]>;
-    /// Leituras que devolvem só dados, sem repetir o comando no byte 0 (mapa 137, camada Fn 144, desenho 140).
+    /// Reads that return only data, without echoing the command in byte 0 (map 137, Fn layer 144, drawing 140).
     fn pedir_dados(&mut self, m: &[u8; 64]) -> Option<[u8; 64]>;
-    /// Só o 2.4G fica presente sem o teclado (receptor ligado, teclado dormindo ou desligado).
+    /// Only 2.4G stays present without the keyboard (receiver plugged in, keyboard asleep or off).
     fn online(&mut self) -> bool { true }
 }
 
@@ -195,14 +195,14 @@ impl Link for LinkCabo {
     fn pedir_dados(&mut self, m: &[u8; 64]) -> Option<[u8; 64]> {
         for _ in 0..3 {
             if self.d.set_feature(m).is_err() { continue; }
-            dormir(100); // como o scripts/teclas.py
+            dormir(100); // like scripts/teclas.py
             if let Ok(r) = self.d.get_feature() { return Some(r); }
         }
         None
     }
 }
 
-/// Repasse pelo receptor: F7 (pronto?) → F6 10 → comando → F7 (resposta?) → FC → leitura.
+/// Relay through the receiver: F7 (ready?) → F6 10 → command → F7 (reply?) → FC → read.
 struct LinkReceptor { d: Dispositivo }
 
 impl LinkReceptor {
@@ -250,7 +250,7 @@ impl Link for LinkReceptor {
     }
 }
 
-/// Bluetooth: col06, relatório 6. Envio = [06 55] + mensagem; resposta = [06 55] + resposta; aviso = [06 66] + aviso.
+/// Bluetooth: col06, report 6. Send = [06 55] + message; reply = [06 55] + reply; event = [06 66] + event.
 struct LinkBT { w: Dispositivo, respostas: Arc<Mutex<Vec<[u8; 64]>>> }
 
 impl LinkBT {
@@ -297,7 +297,7 @@ impl Link for LinkBT {
         None
     }
     fn pedir_dados(&mut self, m: &[u8; 64]) -> Option<[u8; 64]> {
-        // a fila é limpa a cada envio: a primeira resposta que chega é a deste pedido
+        // the queue is cleared on every send: the first reply that arrives is this request's
         for _ in 0..3 {
             if self.enviar(m).is_err() { continue; }
             let t = Instant::now();
@@ -345,15 +345,15 @@ impl Comum {
         (self.emitir)(v);
     }
 
-    /// Avisos do teclado: PROTOCOL.md §14.
+    /// Keyboard events: PROTOCOL.md §14.
     fn aviso(self: &Arc<Self>, a: &[u8], geracao: u64) {
         if geracao != self.geracao.load(Ordering::SeqCst) || a.len() < 4 || a[0] != 5 { return; }
         let a4 = [a[0], a[1], a[2], a[3]];
-        // botão no cabo: dois avisos iguais seguidos são dois cliques de giro, não um repetido
+        // knob over the cable: two identical events in a row are two turn clicks, not one repeated
         let repetido_vale = a[1] == 0x80 && self.cabo.load(Ordering::SeqCst);
         if !repetido_vale {
             let mut u = self.ultimo_aviso.lock().unwrap();
-            if u.0 == a4 && u.1.elapsed() < Duration::from_millis(50) { return; } // sem fio: cada aviso chega duplicado
+            if u.0 == a4 && u.1.elapsed() < Duration::from_millis(50) { return; } // wireless: every event arrives twice
             *u = (a4, Instant::now());
         }
         let (tipo, v, w) = (a[1], a[2], a[3]);
@@ -391,14 +391,14 @@ impl Comum {
                 self.avisar("brilho", &["_fn", if sobe { "ArrowUp" } else { "ArrowDown" }], json!({ "sobe": sobe }));
             }
             0x07 => {
-                // o aviso não diz se foi a luz principal ou a lateral: relê
+                // the event does not say whether it was the main light or the side strip: reread
                 self.por_na_fila(Box::new(|t| { t.ler_luz(); t.c.avisar("cor", &[], json!({})); }));
             }
             0x01 if v < 4 => {
                 let novo = v + 1;
                 let antes = std::mem::replace(&mut self.estado.lock().unwrap().perfil, novo);
                 self.por_na_fila(Box::new(move |t| {
-                    // teclas bloqueadas: o Fn + 1..4 não vale; o teclado volta ao perfil de antes
+                    // keys locked: Fn + 1..4 does not count; the keyboard goes back to the previous profile
                     if crate::bloqueio::ligado() && antes != novo {
                         let r = t.trocar_perfil(antes);
                         (t.c.emitir)(json!({ "t": "estado", "estado": r["estado"] }));
@@ -414,7 +414,7 @@ impl Comum {
             }
             0x2C => crate::tela::limpeza_concluida(),
             0x0D => {
-                // reset de fábrica feito no teclado (Fn + Esc segurado): a tela Backup oferece restaurar
+                // factory reset done on the keyboard (Fn + Esc held): the Backup screen offers to restore
                 (self.emitir)(json!({ "t": "reset" }));
                 self.por_na_fila(Box::new(|t| {
                     t.ler_tudo(); t.mapas.clear();
@@ -462,8 +462,8 @@ impl Trabalhador {
                 if modo == "24g" && !l.online() { modo = "off"; } else { self.manter(); return; }
             }
         }
-        // solta o link antigo sem mexer no estado: zerar aqui e marcar "receiver, no keyboard" logo depois
-        // fazia o rodapé alternar a cada segundo enquanto o receptor 2.4G estava plugado sem teclado
+        // releases the old link without touching the state: clearing it here and marking "receiver, no keyboard" right after
+        // made the footer flip every second while the 2.4G receiver was plugged in without a keyboard
         if self.link.take().is_some() { self.c.geracao.fetch_add(1, Ordering::SeqCst); }
         if modo == "off" { self.desligar(""); return; }
         let g = self.c.geracao.fetch_add(1, Ordering::SeqCst) + 1;
@@ -512,7 +512,7 @@ impl Trabalhador {
                 if mudou { (self.c.emitir)(json!({ "t": "estado", "estado": self.c.estado() })); }
             }
         }
-        // um aviso pode se perder: relê de tempos em tempos
+        // an event can get lost: reread from time to time
         if agora >= self.prox_sinc && !self.c.flash.lock().unwrap().gravando {
             self.prox_sinc = agora + Duration::from_secs(20);
             let antes = self.c.estado.lock().unwrap().clone();
@@ -553,9 +553,9 @@ impl Trabalhador {
         if let Some(r) = self.ler(&[136]) { self.c.estado.lock().unwrap().lateral = luz(r); }
     }
 
-    /// Luz principal (`cmd` 7) ou lateral (8): grava e relê para conferir (PROTOCOL.md §4 e §5).
-    /// `ler_desenho`: no modo 13, lê o desenho exibido (8 leituras, ~1 s, o teclado fica parado) para a miniatura.
-    /// Só quando o app ainda não conhece aquele desenho.
+    /// Main light (`cmd` 7) or side strip (8): writes and rereads to verify (PROTOCOL.md §4 and §5).
+    /// `ler_desenho`: in mode 13, reads the drawing on display (8 reads, ~1 s, the keyboard freezes) for the thumbnail.
+    /// Only when the app does not know that drawing yet.
     fn mudar_luz(&mut self, cmd: u8, l: &Luz, ler_desenho: bool) -> Value {
         if self.link.is_none() || !(cmd == 7 || cmd == 8) { return json!({ "ok": false, "estado": self.c.estado() }); }
         let b = [cmd, l.modo, l.vel, l.brilho, l.opcao, l.rgb[0], l.rgb[1], l.rgb[2]];
@@ -563,15 +563,15 @@ impl Trabalhador {
         let lido = self.ler(&[cmd + 128]);
         self.ler_luz();
         let ok = lido.is_some_and(|r| r[1..5] == b[1..5] && mesma_cor(&b[5..8], &r[5..8]));
-        // cor por tecla: o 140 devolve o desenho exibido, que agora é o escolhido (miniatura no app)
+        // per-key color: 140 returns the drawing on display, which is now the chosen one (thumbnail in the app)
         let desenho = if ok && cmd == 7 && l.modo == 13 && ler_desenho {
-            // por código de tecla do navegador, como o desenho do app usa
+            // by browser key code, as the app's drawing uses
             self.ler_paginas(140, 0, 8).map(|d| cores_por_codigo(&d[..384]))
         } else { None };
         json!({ "ok": ok, "estado": self.c.estado(), "desenho": desenho })
     }
 
-    /// Desenho `n` (0..2) por código de tecla: mostra o desenho na luz (pisca) e lê o 140.
+    /// Drawing `n` (0..2) by key code: shows the drawing on the light (blinks) and reads 140.
     fn ler_desenho(&mut self, n: u8) -> Option<Vec<u8>> {
         if self.link.is_none() || n > 2 || !self.exibir_desenho(n) { return None; }
         let d = self.ler_paginas(140, 0, 8);
@@ -586,7 +586,7 @@ impl Trabalhador {
         }
     }
 
-    /// Grava o desenho `n`: as teclas que o app não conhece (sem código) ficam como estavam.
+    /// Writes drawing `n`: keys the app does not know (no code) stay as they were.
     fn gravar_desenho_codigos(&mut self, n: u8, cores: &HashMap<String, String>) -> Value {
         let Some(mut d) = self.ler_desenho(n) else { return json!({ "ok": false, "estado": self.c.estado() }) };
         aplicar_cores(&mut d, cores);
@@ -595,10 +595,10 @@ impl Trabalhador {
         json!({ "ok": ok, "estado": self.c.estado() })
     }
 
-    /// Luz animada por tecla (PROTOCOL.md §9, scripts/luzgif.py): modo 66, [24] e 7 páginas [25] por quadro.
+    /// Per-key animated light (PROTOCOL.md §9, scripts/luzgif.py): mode 66, [24] and 7 pages of [25] per frame.
     fn gravar_animacao(&mut self, quadros: &[HashMap<String, String>], pausa: u8, brilho: u8) -> Value {
         if self.link.is_none() || quadros.is_empty() || quadros.len() > 255 { return json!({ "ok": false, "estado": self.c.estado() }); }
-        // o teclado para de responder durante o envio: a tela mostra o andamento (quadro a quadro)
+        // the keyboard stops answering during the send: the screen shows the progress (frame by frame)
         let total_q = quadros.len();
         let prog = |c: &Comum, feito: usize| (c.emitir)(json!({ "t": "anim", "feito": feito, "total": total_q }));
         prog(&self.c, 0);
@@ -628,7 +628,7 @@ impl Trabalhador {
         json!({ "ok": ok, "estado": self.c.estado() })
     }
 
-    /// Música (cmd 13): 32 barras de 0 a 6, sem gravar na flash (PROTOCOL.md §6).
+    /// Music (cmd 13): 32 bars from 0 to 6, without writing to flash (PROTOCOL.md §6).
     fn barras(&mut self, b: &[u8; 32]) {
         if self.c.flash.lock().unwrap().gravando { return; }
         let Some(l) = self.link.as_mut() else { return };
@@ -670,7 +670,7 @@ impl Trabalhador {
         json!({ "n": idx.len(), "teclas": teclas })
     }
 
-    /// Espera o fim da gravação na flash (0F 01 … 0F 00) antes do próximo comando.
+    /// Waits for the flash write to finish (0F 01 … 0F 00) before the next command.
     fn gravar(&mut self, m: [u8; 64]) -> bool {
         self.esperar_gravacao();
         let fins = { let mut f = self.c.flash.lock().unwrap(); f.viu_inicio = false; f.fins };
@@ -683,19 +683,19 @@ impl Trabalhador {
             let _ = self.c.cv.wait_timeout_while(f, Duration::from_secs(3), |f| f.fins == fins);
         } else {
             drop(f);
-            dormir(200); // sem canal de avisos: espera fixa
+            dormir(200); // no event channel: fixed wait
         }
         true
     }
 
-    /// Códigos do botão (girar ←, girar →, apertar) no perfil `p` (1..4).
+    /// Knob codes (turn ←, turn →, press) on profile `p` (1..4).
     fn ler_knob(&mut self, p: u8, novo: bool) -> Option<[[u8; 4]; 3]> {
         let m = self.mapa(p.checked_sub(1)?, novo)?;
         let c = |i: u8| -> Option<[u8; 4]> { m.get(4 * i as usize..4 * i as usize + 4)?.try_into().ok() };
         Some([c(crate::knob::ESQ)?, c(crate::knob::DIR)?, c(crate::knob::APERTO)?])
     }
 
-    /// Grava teclas uma a uma (cmd 19) no perfil `p` (1..4) e relê o mapa para conferir.
+    /// Writes keys one by one (cmd 19) on profile `p` (1..4) and rereads the map to verify.
     fn gravar_teclas(&mut self, p: u8, teclas: &[(u8, [u8; 4])]) -> (bool, Option<[[u8; 4]; 3]>) {
         if self.link.is_none() || !(1..=4).contains(&p) { return (false, None); }
         let atual = self.ler_knob(p, false);
@@ -706,7 +706,7 @@ impl Trabalhador {
                 a[k] == cod
             }).unwrap_or(false);
             if ja { continue; }
-            // SAFETY.md: ~0,5 s entre gravações de tecla, senão as primeiras se perdem
+            // SAFETY.md: ~0.5 s between key writes, otherwise the first ones get lost
             if gravou { dormir(500); }
             let mut m = msg(&[19, p - 1, i, 0, 0, 0, 0]);
             m[8..12].copy_from_slice(&cod);
@@ -736,11 +736,11 @@ impl Trabalhador {
         if self.link.is_none() || bit == 0 { return json!({ "ok": false, "estado": self.c.estado() }); }
         let Some(atual) = self.ler_opcoes() else { return json!({ "ok": false, "estado": self.c.estado() }) };
         let b2 = if v { atual[2] | bit } else { atual[2] & !bit };
-        // ledOff e economia andam juntos, como no Fn + ]
+        // ledOff and power saving go together, as with Fn + ]
         let b4 = if k == "ledoff" { v as u8 } else { atual[4] };
         let m6 = msg(&[6, atual[1], b2, atual[3], b4]);
         if k == "ledoff" {
-            // como o Fn + ]: opções e luzes seguidas, sem esperar a flash entre elas (~0,1 s)
+            // like Fn + ]: options and lights back to back, without waiting for the flash between them (~0.1 s)
             let mut ms = vec![m6];
             ms.extend(self.msgs_luz_atual());
             self.gravar_seguidos(&ms);
@@ -753,8 +753,8 @@ impl Trabalhador {
         json!({ "ok": ok, "estado": self.c.estado() })
     }
 
-    /// Cmds 7 e 8 com os valores lidos agora em 135 e 136.
-    /// O cmd 6 só grava o ledOff; o firmware aplica (apaga ou acende) quando a luz é regravada (testado em 03/12/2026).
+    /// Cmds 7 and 8 with the values just read from 135 and 136.
+    /// Cmd 6 only writes ledOff; the firmware applies it (turns off or on) when the light is rewritten (tested on 2026-12-03).
     fn msgs_luz_atual(&mut self) -> Vec<[u8; 64]> {
         let mut ms = vec![];
         if let Some(r) = self.ler(&[135]) { ms.push(msg8(&[&[7u8][..], &r[1..8]].concat())); }
@@ -762,8 +762,8 @@ impl Trabalhador {
         ms
     }
 
-    /// Envia vários comandos com 50 ms entre eles e só depois espera a flash terminar.
-    /// Testado em 03/12/2026 com 6 + 7 + 8: o teclado aceita os três e aplica tudo.
+    /// Sends several commands 50 ms apart and only then waits for the flash to finish.
+    /// Tested on 2026-12-03 with 6 + 7 + 8: the keyboard accepts all three and applies everything.
     fn gravar_seguidos(&mut self, ms: &[[u8; 64]]) -> bool {
         self.esperar_gravacao();
         { self.c.flash.lock().unwrap().viu_inicio = false; }
@@ -779,12 +779,12 @@ impl Trabalhador {
             let _ = self.c.cv.wait_timeout_while(f, Duration::from_secs(3), |f| f.gravando);
         } else {
             drop(f);
-            dormir(200); // sem canal de avisos: espera fixa
+            dormir(200); // no event channel: fixed wait
         }
         true
     }
 
-    // ---------- backup e restauração (PROTOCOL.md §4–§13) ----------
+    // ---------- backup and restore (PROTOCOL.md §4–§13) ----------
 
     fn progresso(&self, acao: &str, feito: usize, total: usize) {
         (self.c.emitir)(json!({ "t": "backup", "acao": acao, "p": feito as f64 / total.max(1) as f64 }));
@@ -796,7 +796,7 @@ impl Trabalhador {
         Some(out)
     }
 
-    /// Mostra o desenho k (0..2) na luz principal: o 140 e o 12 só falam com o desenho exibido.
+    /// Shows drawing k (0..2) on the main light: 140 and 12 only talk to the drawing on display.
     fn exibir_desenho(&mut self, k: u8) -> bool {
         let ok = self.gravar(msg8(&[7, 13, 0, 4, k << 4, 0, 0xC8, 0xC8]));
         dormir(600);
@@ -822,7 +822,7 @@ impl Trabalhador {
         let mut macros = std::collections::BTreeMap::new();
         for i in 0..50u8 {
             let p0 = self.ler_dados(&[139, i, 0])?;
-            // vazia: nenhum evento depois das repetições
+            // empty: no event after the repeats
             if p0[2..6].iter().any(|&b| b != 0) {
                 let mut m = p0.to_vec();
                 m.extend(self.ler_paginas(139, i, 4)?.into_iter().skip(64));
@@ -839,7 +839,7 @@ impl Trabalhador {
                 v.push(hex(&d[..384]));
                 passo(self);
             }
-            // volta a luz de antes, mesmo se uma leitura falhou
+            // restores the previous light, even if a read failed
             self.gravar(msg8(&[&[7u8][..], &luz[1..8]].concat()));
             passo(self);
             if v.len() < 3 { return None; }
@@ -854,7 +854,7 @@ impl Trabalhador {
         })
     }
 
-    /// Manda as páginas e espera a gravação terminar (0F) depois da última.
+    /// Sends the pages and waits for the write to finish (0F) after the last one.
     fn gravar_paginas(&mut self, pags: Vec<[u8; 64]>, pausa: u64) -> bool {
         self.esperar_gravacao();
         let n = pags.len();
@@ -868,7 +868,7 @@ impl Trabalhador {
         false
     }
 
-    /// Mapa inteiro (cmd 9, por perfil) ou camada Fn (cmd 16): 9 páginas = 504 bytes.
+    /// Whole map (cmd 9, per profile) or Fn layer (cmd 16): 9 pages = 504 bytes.
     fn gravar_matriz(&mut self, cmd: u8, a: u8, dados: &[u8]) -> bool {
         let mut d = dados[..504.min(dados.len())].to_vec();
         d.resize(504, 0);
@@ -900,7 +900,7 @@ impl Trabalhador {
         self.ler_paginas(140, 0, 8).is_some_and(|l| mesmo_desenho(&dados[..384], &l[..384]))
     }
 
-    /// Grava só o que difere de `atual` e relê para conferir. Devolve as partes que falharam.
+    /// Writes only what differs from `atual` and rereads to verify. Returns the parts that failed.
     fn restaurar(&mut self, b: &crate::backup::Retrato, atual: &crate::backup::Retrato, partes: &Partes) -> Vec<&'static str> {
         use crate::backup::de_hex;
         let h = |s: &str| de_hex(s).unwrap_or_default();
@@ -915,7 +915,7 @@ impl Trabalhador {
             if let Some(d) = b.desenhos.as_ref().filter(|_| desenhos_mudam) {
                 for k in 0..3u8 { ok &= self.gravar_desenho(k, &h(&d[k as usize])); }
             }
-            // luz principal e lateral seguidas, com uma espera só pela flash
+            // main light and side strip back to back, with a single wait for the flash
             let mut ms = vec![];
             if desenhos_mudam || b.luz != atual.luz { ms.push(msg8(&[&[7u8][..], &h(&b.luz)].concat())); }
             if b.lateral != atual.lateral { ms.push(msg8(&[&[8u8][..], &h(&b.lateral)].concat())); }
@@ -948,7 +948,7 @@ impl Trabalhador {
             for i in 0..50u8 {
                 let alvo = b.macros.get(&i);
                 if alvo == atual.macros.get(&i) { continue; }
-                // apagar = gravar 2 bytes zero
+                // delete = write 2 zero bytes
                 let d = alvo.map(|m| h(m)).unwrap_or_else(|| vec![0, 0]);
                 self.gravar_macro(i, &d);
                 let lido = self.ler_paginas(139, i, 4);
@@ -965,7 +965,7 @@ impl Trabalhador {
             let o = h(&b.opcoes);
             if b.opcoes != atual.opcoes {
                 let mut ms = vec![msg(&[6, o[0], o[1], o[2], o[3]])];
-                // o ledOff mudou: regravar a luz para o firmware aplicar (seguido, como no botão)
+                // ledOff changed: rewrite the light so the firmware applies it (back to back, as with the button)
                 if (o[1] ^ h(&atual.opcoes)[1]) & 16 != 0 { ms.extend(self.msgs_luz_atual()); }
                 self.gravar_seguidos(&ms);
             }
@@ -983,12 +983,12 @@ impl Trabalhador {
         }
 
         self.mapas.clear();
-        // mapas: o mapa de teclas pode ter mudado (o Knob relê o que o botão faz)
+        // maps: the key map may have changed (Knob rereads what the knob does)
         (self.c.emitir)(json!({ "t": "estado", "estado": self.c.estado(), "mapas": partes.teclas }));
         falhas
     }
 
-    // avisos do cabo e do 2.4G: col05, relatório de 4 bytes
+    // cable and 2.4G events: col05, 4-byte report
     fn escutar(&self, caminho: String, g: u64) {
         let c = self.c.clone();
         thread::spawn(move || {
@@ -1041,7 +1041,7 @@ impl K86 {
     pub fn trocar_perfil(&self, n: u8) -> Value { self.pedir(move |t| t.trocar_perfil(n)) }
     pub fn mudar_opcao(&self, k: String, v: bool) -> Value { self.pedir(move |t| t.mudar_opcao(&k, v)) }
 
-    /// Trabalho longo (backup, restauração): espera até 5 min.
+    /// Long job (backup, restore): waits up to 5 min.
     fn pedir_longo<T: Send + 'static>(&self, f: impl FnOnce(&mut Trabalhador) -> T + Send + 'static) -> Option<T> {
         let (tx, rx) = mpsc::channel();
         self.c.por_na_fila(Box::new(move |t| { let _ = tx.send(f(t)); }));
@@ -1052,7 +1052,7 @@ impl K86 {
         self.pedir_longo(move |t| t.retrato(desenhos, "backup")).flatten()
     }
 
-    /// Retrato do estado atual (vira o "antes") e restauração, no mesmo trabalho da fila.
+    /// Snapshot of the current state (becomes the "before") and restore, in the same queue job.
     pub fn restaurar(&self, b: crate::backup::Retrato, partes: Partes, guardar_antes: impl FnOnce(&crate::backup::Retrato) -> Option<String> + Send + 'static)
         -> Result<(Option<String>, Vec<&'static str>), &'static str> {
         self.pedir_longo(move |t| {
@@ -1072,7 +1072,7 @@ impl K86 {
         self.pedir_longo(move |t| t.gravar_animacao(&quadros, pausa, brilho)).unwrap_or(Value::Null)
     }
 
-    /// Não espera: se o quadro anterior ainda está na fila, este é descartado.
+    /// Does not wait: if the previous frame is still in the queue, this one is dropped.
     pub fn barras(&self, b: [u8; 32]) {
         if self.c.barras_na_fila.swap(true, Ordering::SeqCst) { return; }
         let c = self.c.clone();
@@ -1092,13 +1092,13 @@ impl K86 {
     }
 }
 
-// ---------- tela 240×135 (PROTOCOL.md §12): só pelo cabo ----------
+// ---------- 240×135 screen (PROTOCOL.md §12): cable only ----------
 
 const SO_CABO: &str = "Connect the USB cable to send to the screen.";
 const CABO_CAIU: &str = "The cable connection dropped. Send again.";
 
 impl Trabalhador {
-    /// Uma alça própria para o envio rápido; a do link continua com o resto.
+    /// A handle of its own for the fast send; the link's handle keeps the rest.
     fn tela_dispositivo(&self) -> Option<Dispositivo> {
         if self.link.as_ref()?.nome() != "cabo" { return None; }
         Dispositivo::abrir(caminhos().cabo.as_ref()?, LER | ESCREVER).ok()
@@ -1108,7 +1108,7 @@ impl Trabalhador {
         (self.c.emitir)(json!({ "t": "tela", "feito": feito, "total": total }));
     }
 
-    /// Ritmo seguro medido (SAFETY.md): ≥0,5 s antes do anúncio, 0,32 ms por pacote, 0,3 s entre quadros.
+    /// Measured safe pace (SAFETY.md): ≥0.5 s before the announcement, 0.32 ms per packet, 0.3 s between frames.
     fn enviar_tela(&mut self, e: crate::tela::Envio) -> Result<(), &'static str> {
         let d = self.tela_dispositivo().ok_or(SO_CABO)?;
         self.esperar_gravacao();
@@ -1124,7 +1124,7 @@ impl Trabalhador {
         ck7(&mut n);
         self.progresso_tela(0, total);
         dormir(500);
-        // o teclado recusa (0) enquanto ainda grava a anterior: reenviar até aceitar
+        // the keyboard refuses (0) while it is still writing the previous one: resend until accepted
         let t0 = Instant::now();
         loop {
             if t0.elapsed() > Duration::from_secs(90) { return Err("The keyboard didn’t accept the image. Wait a moment and send again."); }
@@ -1151,11 +1151,11 @@ impl Trabalhador {
             }
         }
         self.progresso_tela(total, total);
-        dormir(500); // o último quadro ainda está indo para a flash
+        dormir(500); // the last frame is still going to flash
         Ok(())
     }
 
-    /// Cmd 172: apaga todas as páginas; o fim chega como aviso 05 2C (~15 s).
+    /// Cmd 172: wipes all pages; the end arrives as event 05 2C (~15 s).
     fn limpar_tela(&mut self) -> Result<(), &'static str> {
         let d = self.tela_dispositivo().ok_or(SO_CABO)?;
         self.esperar_gravacao();

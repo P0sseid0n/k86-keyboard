@@ -1,7 +1,7 @@
 <script>
-  // Lista de escolha própria (o <select> nativo não deixa estilizar a lista aberta).
-  // Padrão listbox da ARIA: setas, Home/End, Enter/Espaço escolhem, Esc/Tab fecham, letra pula.
-  // Opções com `grupo` aparecem sob um título; as setas passam direto de um grupo para o outro.
+  // Custom choice list (the native <select> does not allow styling the open list).
+  // ARIA listbox pattern: arrows, Home/End, Enter/Space choose, Esc/Tab close, a letter jumps.
+  // Options with `grupo` appear under a heading; the arrows move straight from one group to the next.
   import { onMount, tick } from 'svelte';
 
   let { id, opcoes, valor, rotuloId, dicaId, aoEscolher, desligado = false, vazio = '' } = $props();
@@ -11,7 +11,7 @@
 
   const chaves = $derived(opcoes.map(o => o[0]));
   const atual = $derived(opcoes.find(o => o[0] === valor)?.[1].label ?? vazio);
-  // grupos na ordem em que aparecem; i = posição na lista inteira (a das setas)
+  // groups in the order they appear; i = position in the whole list (the arrows' one)
   const grupos = $derived.by(() => {
     const g = [];
     opcoes.forEach(([k, o], i) => {
@@ -27,7 +27,7 @@
     document.dispatchEvent(new CustomEvent('pick-fechar', { detail: id }));
     aberta = true; teclado = porTecla;
     ativa = Math.max(0, chaves.indexOf(valor));
-    // abre para cima quando não cabe embaixo e cabe em cima
+    // opens upward when it does not fit below and fits above
     acima = false; await tick();
     const b = botao.getBoundingClientRect(), h = lista.offsetHeight + 6;
     acima = b.bottom + h > innerHeight - 8 && b.top - h > 8;
@@ -108,7 +108,7 @@
   .pick-btn:disabled { cursor: default; color: #64748b; border-color: #cbd5e1; }
   .chev { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s var(--ease); }
   .open .chev { transform: rotate(180deg); }
-  /* a lista flutua: única peça da tela com sombra */
+  /* the list floats: the only piece on the screen with a shadow */
   .pick-list { position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; min-width: 100%; width: max-content; padding: 4px; margin: 0; list-style: none;
                background: #fff; border: 1px solid #e2e8f0; border-radius: 10px;
                box-shadow: 0 12px 32px -8px rgba(15,23,42,.18), 0 2px 6px -2px rgba(15,23,42,.08);

@@ -1,6 +1,6 @@
-//! Áudio do Windows (Core Audio): saídas, microfone e o app em foco.
-//! Uma thread própria fala com o COM; quem chama põe trabalhos na fila.
-//! Não há aviso do Windows aqui: a thread relê tudo a cada 200 ms e emite quando algo muda.
+//! Windows audio (Core Audio): outputs, microphone and the focused app.
+//! A dedicated thread talks to COM; callers put jobs in its queue.
+//! There are no Windows notifications here: the thread rereads everything every 200 ms and emits when something changes.
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -35,7 +35,7 @@ pub struct Foco {
     pub mudo: bool,
 }
 
-/// Um app com sessão de áudio aberta, em qualquer saída.
+/// An app with an open audio session, on any output.
 #[derive(Clone, Serialize, PartialEq)]
 pub struct AppSom {
     pub exe: String,
@@ -48,7 +48,7 @@ pub struct AppSom {
 pub struct EstadoAudio {
     pub saidas: Vec<Saida>,
     pub apps: Vec<AppSom>,
-    /// None: o app em foco não está tocando som (sem sessão de áudio)
+    /// None: the focused app is not playing sound (no audio session)
     pub foco: Option<Foco>,
     pub foco_nome: Option<String>,
     pub mic: Option<bool>,
@@ -56,7 +56,7 @@ pub struct EstadoAudio {
 
 pub struct Com {
     en: IMMDeviceEnumerator,
-    /// último app em foco que não é o próprio K86 (ao clicar no app, o foco seria ele)
+    /// last focused app that is not K86 itself (clicking the app would make it the focused one)
     foco_pid: u32,
     eu: u32,
 }
@@ -76,8 +76,8 @@ fn nome_processo(pid: u32) -> Option<String> {
     }
 }
 
-/// Aperta e solta uma tecla de volume (VK_VOLUME_UP/DOWN/MUTE). É o único jeito de fazer o
-/// Windows mostrar o aviso de volume dele; mudar o volume pela API não mostra nada.
+/// Presses and releases a volume key (VK_VOLUME_UP/DOWN/MUTE). It is the only way to make
+/// Windows show its volume flyout; changing the volume through the API shows nothing.
 fn tecla_volume(vk: u16) {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
         SendInput, INPUT, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP,
@@ -90,7 +90,7 @@ fn tecla_volume(vk: u16) {
     unsafe { SendInput(2, e.as_ptr(), std::mem::size_of::<INPUT>() as i32); }
 }
 
-/// Espera (até 150 ms) o Windows aplicar a tecla, para o valor exato do app não ser sobrescrito por ela.
+/// Waits (up to 150 ms) for Windows to apply the key, so the app's exact value is not overwritten by it.
 fn esperar(mudou: impl Fn() -> bool) {
     for _ in 0..15 {
         if mudou() { return; }
@@ -98,15 +98,15 @@ fn esperar(mudou: impl Fn() -> bool) {
     }
 }
 
-/// Volume da saída padrão com o aviso do Windows: a tecla mostra o aviso (e muda 2%),
-/// depois o app põe o valor exato do passo escolhido. O aviso acompanha a mudança.
+/// Default output volume with the Windows flyout: the key shows the flyout (and changes 2%),
+/// then the app sets the exact value of the chosen step. The flyout follows the change.
 fn volume_com_aviso(v: &IAudioEndpointVolume, novo: f32) {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_VOLUME_DOWN, VK_VOLUME_UP};
     unsafe {
         let antes = v.GetMasterVolumeLevelScalar().unwrap_or(0.0);
         let subir = novo >= antes;
         tecla_volume(if subir { VK_VOLUME_UP } else { VK_VOLUME_DOWN });
-        // no limite (0% ou 100%) a tecla não muda nada: não há o que esperar
+        // at the limit (0% or 100%) the key changes nothing: there is nothing to wait for
         let no_limite = if subir { antes >= 0.995 } else { antes <= 0.005 };
         if !no_limite { esperar(|| (v.GetMasterVolumeLevelScalar().unwrap_or(antes) - antes).abs() > 0.001); }
         let _ = v.SetMasterVolumeLevelScalar(novo, std::ptr::null());
@@ -114,7 +114,7 @@ fn volume_com_aviso(v: &IAudioEndpointVolume, novo: f32) {
     }
 }
 
-/// Mudo da saída padrão pela tecla de mudo (mostra o aviso), confirmando o estado no fim.
+/// Default output mute through the mute key (shows the flyout), confirming the state at the end.
 fn mudo_com_aviso(v: &IAudioEndpointVolume, mudo: bool) {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_VOLUME_MUTE;
     unsafe {
@@ -204,8 +204,8 @@ impl Com {
         }
     }
 
-    /// Sessões de áudio do app em foco, na saída padrão. Pelo nome do executável:
-    /// navegadores tocam som num processo filho, não no da janela.
+    /// Audio sessions of the focused app, on the default output. Matched by executable name:
+    /// browsers play sound in a child process, not in the window's process.
     fn sessoes_foco(&self) -> Vec<ISimpleAudioVolume> {
         let mut out = Vec::new();
         let Some(alvo) = nome_processo(self.foco_pid) else { return out };
@@ -240,8 +240,8 @@ impl Com {
         Some(nome_bonito(&nome_processo(self.foco_pid)?))
     }
 
-    /// Todas as sessões de áudio dos apps, em todas as saídas: (executável, volume).
-    /// Sem os sons do sistema (pid 0), sem o próprio K86 e sem as sessões já encerradas.
+    /// All app audio sessions, on all outputs: (executable, volume).
+    /// Without system sounds (pid 0), without K86 itself and without sessions that already ended.
     fn todas_sessoes(&self) -> Vec<(String, ISimpleAudioVolume)> {
         let mut out = Vec::new();
         unsafe {
@@ -292,14 +292,14 @@ impl Com {
         }
     }
 
-    // ---------- ações do botão ----------
+    // ---------- knob actions ----------
 
     fn id_padrao(&self) -> Option<String> {
         unsafe { self.en.GetDefaultAudioEndpoint(eRender, eConsole).ok().and_then(|d| Self::id(&d)) }
     }
 
-    /// Volume das saídas ligadas: todas vão para o mesmo valor, a partir da primeira.
-    /// A saída padrão, se estiver entre elas, muda com o aviso de volume do Windows.
+    /// Volume of the enabled outputs: all go to the same value, starting from the first.
+    /// The default output, if it is one of them, changes with the Windows volume flyout.
     pub fn girar_saidas(&self, ids: &[String], passo: i32) {
         let padrao = self.id_padrao();
         let vs: Vec<(bool, IAudioEndpointVolume)> =
@@ -328,7 +328,7 @@ impl Com {
         }
     }
 
-    /// Volume do Windows: a saída padrão (o que as teclas de volume mudam).
+    /// Windows volume: the default output (what the volume keys change).
     pub fn girar_padrao(&self, passo: i32) {
         let Some(v) = self.padrao() else { return };
         unsafe {
@@ -366,7 +366,7 @@ impl Com {
         }
     }
 
-    /// Volume de um app escolhido (pelo executável), em todas as saídas, mesmo sem foco.
+    /// Volume of a chosen app (by executable), on all outputs, even without focus.
     pub fn girar_app(&self, exe: &str, passo: i32) {
         let s: Vec<ISimpleAudioVolume> =
             self.todas_sessoes().into_iter().filter(|(e, _)| e.eq_ignore_ascii_case(exe)).map(|(_, v)| v).collect();
@@ -381,8 +381,8 @@ impl Com {
         }
     }
 
-    /// Troca a saída padrão do Windows para a próxima das ligadas (na ordem da lista de saídas).
-    /// Muda os papéis "console" e "multimídia"; o de comunicação (chamadas) fica como está.
+    /// Switches the Windows default output to the next enabled one (in the order of the output list).
+    /// Changes the "console" and "multimedia" roles; the communications role (calls) stays as it is.
     pub fn proxima_saida(&self, ids: &[String]) {
         let ordem: Vec<Saida> = self.saidas().into_iter().filter(|s| ids.contains(&s.id)).collect();
         if ordem.len() < 2 { return; }
@@ -399,9 +399,9 @@ impl Com {
     }
 }
 
-/// IPolicyConfig: a interface (não documentada, estável desde o Windows 7) que o próprio painel de
-/// som usa para trocar a saída padrão. Não está no crate `windows`, então a chamada vai pela vtable:
-/// SetDefaultEndpoint é o método 13 (3 do IUnknown + 10 antes dele).
+/// IPolicyConfig: the interface (undocumented, stable since Windows 7) that the Sound control panel
+/// itself uses to change the default output. It is not in the `windows` crate, so the call goes through the vtable:
+/// SetDefaultEndpoint is method 13 (3 from IUnknown + 10 before it).
 fn definir_padrao(id: &str) {
     const CLSID_POLICY_CONFIG: GUID = GUID::from_u128(0x870af99c_171d_4f9e_af0d_e63df40c2bc9);
     const IID_POLICY_CONFIG: GUID = GUID::from_u128(0xf8679f50_850a_41cf_9c72_430f290290c8);
@@ -436,7 +436,7 @@ impl Audio {
                 loop {
                     if let Ok(t) = rx.recv_timeout(Duration::from_millis(200)) {
                         t(&mut c);
-                        // junta os trabalhos que chegaram juntos (giro rápido)
+                        // merges jobs that arrived together (fast turn)
                         while let Ok(t) = rx.try_recv() { t(&mut c); }
                     }
                     let e = c.estado();

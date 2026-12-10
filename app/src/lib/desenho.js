@@ -1,4 +1,4 @@
-// ler() devolve { off, ledoff, win, wasd, caps, efeito, rgb (null = multicolorida), brilho }
+// ler() returns { off, ledoff, win, wasd, caps, efeito, rgb (null = multicolor), brilho }
 
 const U = 50, G = 5, PAD = 22, TOP = .5;
 import { criarGiro } from './giro.js';
@@ -6,7 +6,7 @@ import { criarGiro } from './giro.js';
 const ns = 'http://www.w3.org/2000/svg';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// [rótulo, largura, código do navegador, cinza?]
+// [label, width, browser code, gray?]
 const R0 = [['Esc',1,'Escape',1],['_leds',1],['F1',1,'F1'],['F2',1,'F2'],['F3',1,'F3'],['F4',1,'F4'],['_',.5],
             ['F5',1,'F5',1],['F6',1,'F6',1],['F7',1,'F7',1],['F8',1,'F8',1],['_',.5],['F9',1,'F9'],['F10',1,'F10'],['F11',1,'F11'],['F12',1,'F12'],['_',.25],['_screen',3]];
 const MAIN = [
@@ -24,12 +24,12 @@ const NAV = [
   [['←','ArrowLeft'],['↓','ArrowDown'],['→','ArrowRight']],
 ];
 const WASD = { KeyW: '↑', KeyA: '←', KeyS: '↓', KeyD: '→' };
-// setas como nas teclas de verdade (foto IMG_4500): ponta triangular cheia e haste curta e grossa.
-// Ficam no alto e no centro, como todos os rótulos. Valor: o ângulo.
+// arrows like on the real keys: a full triangular head and a short, thick shaft.
+// They sit at the top and center, like all labels. Value: the angle.
 export const SETAS = { ArrowUp: 0, ArrowDown: 180, ArrowLeft: -90, ArrowRight: 90 };
-export const SETA = 'M0 -5.5L5 .2H2V5.5H-2V.2H-5Z'; // apontando para cima, centrada em (0, 0)
+export const SETA = 'M0 -5.5L5 .2H2V5.5H-2V.2H-5Z'; // pointing up, centered at (0, 0)
 
-// posição de cada tecla em unidades de tecla (largura total 18,25, 6 fileiras): miniaturas da seção Lighting
+// position of each key in key units (total width 18.25, 6 rows): thumbnails of the Lighting section
 export function layoutTeclas() {
   const out = [];
   let x = 0;
@@ -43,7 +43,7 @@ export function layoutTeclas() {
 }
 export const LARGURA = 18.25, ALTURA = 6 + TOP;
 
-let clipN = 0; // ids únicos do recorte da tela (a Home e a Lighting têm cada uma um desenho)
+let clipN = 0; // unique ids for the screen clip (Home and Lighting each have a drawing)
 function el(tag, attrs, parent) {
   const e = document.createElementNS(ns, tag);
   for (const k in attrs) e.setAttribute(k, attrs[k]);
@@ -52,16 +52,16 @@ function el(tag, attrs, parent) {
 }
 function hueRgb(h) { const f = n => { const k = (n + h/30) % 12; return Math.round(255 * (.5 - .5*Math.max(-1, Math.min(k-3, 9-k, 1)))); }; return [f(0), f(8), f(4)]; }
 
-// viva (prévia das cores, na Lighting e na Home): { cor: () => (k, t) → [r,g,b,a], lateral: () => (s, t) → [r,g,b,a], toque(k),
-//   spill: true para manter também o brilho de fundo (Home) }.
-// Com ela, cada tecla ganha um halo na cor do efeito simulado e as duas laterais acendem.
+// viva (color preview, on Lighting and Home): { cor: () => (k, t) → [r,g,b,a], lateral: () => (s, t) → [r,g,b,a], toque(k),
+//   spill: true to also keep the background glow (Home) }.
+// With it, each key gets a halo in the color of the simulated effect and both side strips light up.
 export function criarDesenho({ svg, spill, app, tela, ler, abrirTela, viva = null }) {
   const keys = {};
   const L = { base: 0, lit: true, ripples: [], raf: 0, W: 1, boot: 0 };
   const sctx = spill.getContext('2d');
   let s = ler();
 
-  // rótulos no alto e no centro da tecla
+  // labels at the top and center of the key
   function addKey(x, y, w, label, code, gray) {
     const kw = w*U - G, kh = U - G;
     const g = el('g', { class: 'key' }, svg);
@@ -74,7 +74,7 @@ export function criarDesenho({ svg, spill, app, tela, ler, abrirTela, viva = nul
     const cap = el('rect', { class: 'cap', x, y, width: kw, height: kh, rx: 5, fill: gray ? '#cbd5e1' : '#ffffff', stroke: '#020617', 'stroke-width': 1.2 }, g);
     const fs = label.length > 2 ? 11 : 14;
     let t;
-    if (code in SETAS) { // não SETAS[code]: o ângulo da ↑ é 0
+    if (code in SETAS) { // not SETAS[code]: the angle of ↑ is 0
       const pos = el('g', { transform: `translate(${x + kw/2} ${y + 14}) rotate(${SETAS[code]})` }, g);
       t = el('path', { class: 'lg', d: SETA, fill: '#020617' }, pos);
     } else {
@@ -89,10 +89,10 @@ export function criarDesenho({ svg, spill, app, tela, ler, abrirTela, viva = nul
   const W = 18.25*U + PAD*2, H = (6 + TOP)*U + PAD*2;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); L.W = W;
   el('rect', { x: 1, y: 1, width: W-2, height: H-2, rx: 16, fill: '#fff', stroke: '#020617', 'stroke-width': 2 }, svg);
-  // luz lateral: um brilho que vaza pela borda de cada lado da carcaça, de trás (em cima) para a frente
-  // (embaixo). Sem peças no desenho: apagada, o teclado é o original.
-  // São faixas finas coladas na borda, desfocadas; vêm logo depois da carcaça, então as teclas e o knob
-  // ficam por cima. Só o modo viva (Home e Lighting) as acende.
+  // side strip: a glow leaking through the edge of each side of the case, from back (top) to front
+  // (bottom). No pieces in the drawing: when off, the keyboard is the original.
+  // They are thin blurred bands stuck to the edge; they come right after the case, so the keys and the knob
+  // sit on top. Only viva mode (Home and Lighting) lights them.
   const faixas = [];
   {
     const blur = 'luz-lat-' + (++clipN);
@@ -112,8 +112,8 @@ export function criarDesenho({ svg, spill, app, tela, ler, abrirTela, viva = nul
     if (l === '_') { x += w*U; continue; }
     if (l === '_leds') {
       ['C','W','bat'].forEach((n, i) => {
-        // Medidas da foto IMG_4481 (altura do C = 1): bateria 1,27 × 0,87. Na foto as linhas ficam a cada 2,15;
-        // aqui a cada 16 para caber na fileira F. Traço = haste da Arial (0,093 em).
+        // Measured from a photo (height of the C = 1): battery 1.27 × 0.87. In the photo the lines are every 2.15;
+        // here every 16 to fit the F row. Stroke = Arial's stem (0.093 em).
         const CAP = 9, FS = CAP / .716, SW = FS * .093, VAO = 3.4, R = 3.5;
         const cy = y0 + 6 + i * 16;
         const ledG = el('g', {}, svg);
@@ -122,7 +122,7 @@ export function criarDesenho({ svg, spill, app, tela, ler, abrirTela, viva = nul
         el('rect', { x: x+6, y: cy-8, width: 30, height: 16, fill: 'transparent' }, ledG);
         const ix = x + 14 + R + SW/2 + VAO;
         if (n !== 'bat') {
-          // recuo lateral da Arial: C 0,049 em, W 0,008 em
+          // Arial side bearing: C 0.049 em, W 0.008 em
           const t = el('text', { x: ix - FS * (n === 'C' ? .049 : .008), y: cy + CAP/2, 'font-family': 'Arial, Helvetica, sans-serif',
                                  'font-size': FS, 'font-weight': 400, fill: '#020617' }, svg);
           t.textContent = n;
@@ -138,10 +138,10 @@ export function criarDesenho({ svg, spill, app, tela, ler, abrirTela, viva = nul
       x += w*U; continue;
     }
     if (l === '_screen') {
-      // Proporções do teclado de verdade: tela de 2,5 × 1,5 cm, moldura preta de 0,5 cm dos lados e 0,25 cm
-      // em cima e embaixo. A imagem fica em 240 × 135, como a miniatura da seção Screen, onde a câmera
-      // (camera.js) pousa esta tela. Moldura com a altura e o centro do espaço antigo (1,95 U × U − G + 8),
-      // para o knob não sair do lugar.
+      // Proportions of the real keyboard: 2.5 × 1.5 cm screen, black frame of 0.5 cm on the sides and 0.25 cm
+      // at top and bottom. The image is 240 × 135, like the Screen section thumbnail, where the camera
+      // (camera.js) lands this screen. Frame with the height and center of the old space (1.95 U × U − G + 8),
+      // so the knob does not move.
       const sw0 = 1.95*U, sh0 = U - G, LADO = .5 / 2.5, TOPO = .25 / 2.5;
       const sw = (sh0 + 8) / (135/240 + 2*TOPO), sh = sw * 135/240;
       const sx = x + (sw0 - sw) / 2, sy = y0 + (sh0 - sh) / 2;
@@ -156,8 +156,8 @@ export function criarDesenho({ svg, spill, app, tela, ler, abrirTela, viva = nul
       el('rect', { class: 'scr-ring', x: mx-3, y: my-3, width: mw+6, height: mh+6, rx: 8, fill: 'none', stroke: '#020617', 'stroke-width': 2 }, scr);
       scr.addEventListener('click', abrirTela);
       scr.addEventListener('keydown', e => { if (e.key === 'Enter') abrirTela(); });
-      // knob igual ao da seção Knob, em escala (lá o corpo tem raio 50): saia, corpo serrilhado que gira sem fim
-      // e escala de 25 marcas em 270° (aberta embaixo) que acende com o volume; a escala não gira com o botão
+      // knob like the one in the Knob section, scaled (there the body has radius 50): skirt, knurled body that turns endlessly
+      // and a scale of 25 ticks over 270° (open at the bottom) that lights up with the volume; the scale does not turn with the knob
       const kx = x + sw0 + .72*U, ky = y0 + sh0/2, KR = 19, E = KR / 50;
       const raio = (a, r) => [kx + r*Math.cos(a), ky + r*Math.sin(a)];
       knobArc = el('g', { class: 'knob-escala', opacity: 0, 'stroke-linecap': 'round' }, svg);
@@ -254,7 +254,7 @@ export function criarDesenho({ svg, spill, app, tela, ler, abrirTela, viva = nul
     if (viva) pintarViva(reduce ? 1200 : t);
     if (!viva || viva.spill) drawSpill(t);
   }
-  // pausado (seção fora da tela): só pinta um quadro quando algo muda, sem animação contínua
+  // paused (section off screen): only paints a frame when something changes, no continuous animation
   let pausado = false;
   function pausar(p) {
     pausado = p;
@@ -300,14 +300,14 @@ export function criarDesenho({ svg, spill, app, tela, ler, abrirTela, viva = nul
 
   const down = e => { const k = keys[e.code]; if (k) { k.classList.add('down'); if (!e.repeat) { ripple(e.code); if (viva && k._k) viva.toque?.(k._k); } } };
   const up = e => keys[e.code]?.classList.remove('down');
-  // bloqueio de teclas: as teclas não chegam à janela; o app manda cada uma para o desenho
+  // key lock: keys don't reach the window; the app sends each one to the drawing
   function tecla(code, down) {
     const k = keys[code]; if (!k) return;
     if (down && !k.classList.contains('down')) { ripple(code); if (viva && k._k) viva.toque?.(k._k); }
     k.classList.toggle('down', down);
   }
   const soltar = () => { for (const c in keys) keys[c].classList.remove('down'); };
-  // knob: gira a cada passo do botão físico, afunda no aperto e mostra o volume do que ele controla
+  // knob: turns with each step of the physical knob, sinks on press and shows the volume of what it controls
   const giro = criarGiro(g => (knob.style.transform = `rotate(${g}deg)`));
   const girar = dir => giro.somar(dir > 0 ? 15 : -15);
   function apertar() {

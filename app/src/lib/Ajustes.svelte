@@ -3,14 +3,16 @@
   import { A, salvar } from './ajustes.svelte.js';
 
   let dlg = $state();
-  // fica no Rust: é ele que decide o que o botão fechar faz
+  // lives in Rust: it decides what the close button does
   let bandeja = $state(true);
-  // fica no registro do Windows (chave Run do usuário)
+  // lives in the Windows registry (the user's Run key)
   let iniciar = $state(false);
+  let atualizacao = $state(true), versao = $state('');
 
   function aplicar(c) {
     bandeja = c.fechar_bandeja;
     iniciar = c.iniciar_windows;
+    atualizacao = c.procurar_atualizacao;
   }
   async function lerConfig() {
     const c = await invoke('config_ler').catch(() => null);
@@ -29,9 +31,19 @@
     if (c) aplicar(c); else iniciar = antes;
   }
 
-  function abrir() { lerConfig(); dlg.showModal(); }
+  async function alternarAtualizacao() {
+    const antes = atualizacao;
+    atualizacao = !atualizacao;
+    const c = await invoke('config_mudar', { chave: 'procurar_atualizacao', valor: atualizacao }).catch(() => null);
+    if (c) aplicar(c); else atualizacao = antes;
+  }
+
+  async function abrir() {
+    lerConfig(); dlg.showModal();
+    if (!versao) versao = await invoke('versao').catch(() => '');
+  }
   function fechar() { dlg.close(); }
-  // clique no fundo escuro (fora do painel) fecha
+  // clicking the dark background (outside the panel) closes it
   function fora(e) { if (e.target === dlg) fechar(); }
 </script>
 
@@ -76,6 +88,14 @@
         <p id="iniciar-apoio" class="text-[13px] text-slate-600">
           {iniciar ? 'K86 opens in the tray when you sign in, with no window.' : 'Open K86 yourself after signing in.'}
         </p>
+        <button class="linha mt-3" role="switch" aria-checked={atualizacao} aria-describedby="atualizacao-apoio" onclick={alternarAtualizacao}>
+          <span class="text-[15px]">Check for updates</span>
+          <span class="sw" aria-hidden="true"></span>
+        </button>
+        <p id="atualizacao-apoio" class="text-[13px] text-slate-600">
+          {atualizacao ? 'Asks GitHub for the latest release when K86 starts. Nothing else is sent.' : 'K86 never connects to the internet.'}
+          {#if versao}<span class="tabular">Version {versao}.</span>{/if}
+        </p>
       </div>
     </div>
   </div>
@@ -94,11 +114,11 @@
              transition: opacity .2s var(--ease), transform .25s var(--ease), overlay .25s allow-discrete, display .25s allow-discrete; }
   .ajustes[open] { opacity: 1; transform: none; }
   @starting-style { .ajustes[open] { opacity: 0; transform: translateY(8px) scale(.98); } }
-  /* sem escurecer o fundo: o slider precisa mostrar o efeito na hora, sem nada por cima */
+  /* no dimming of the background: the slider has to show the effect right away, with nothing on top */
   .ajustes::backdrop { background: transparent; }
   .painel { box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 0 0 1px rgba(15,23,42,.08), 0 24px 48px -12px rgba(15,23,42,.28); }
 
-  /* mais opaco que o vidro dos painéis: o que fica atrás da modal não deve competir com o texto */
+  /* more opaque than the panels' glass: what sits behind the modal must not compete with the text */
   .painel { width: 720px; padding: 20px 24px 24px; background: linear-gradient(180deg, rgba(255,255,255,.94), rgba(255,255,255,.88)); }
 
   .colunas { display: grid; grid-template-columns: 1fr 1fr; }

@@ -1,6 +1,6 @@
-//! "Iniciar com o Windows": um valor na chave Run do usuário (sem pedir administrador).
-//! O próprio registro é a fonte da verdade, não o app.json: se o usuário desligar o K86
-//! em Configurações › Aplicativos › Inicialização, a chave do app aparece desligada também.
+//! "Start with Windows": a value in the user's Run key (no administrator prompt).
+//! The registry itself is the source of truth, not app.json: if the user turns K86 off
+//! in Settings › Apps › Startup, the app's switch shows it as off too.
 
 use windows_sys::Win32::Foundation::ERROR_SUCCESS;
 use windows_sys::Win32::System::Registry::{
@@ -8,10 +8,10 @@ use windows_sys::Win32::System::Registry::{
 };
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-/// Onde o Gerenciador de Tarefas / Configurações guarda o "desabilitado" de cada item da Run.
+/// Where Task Manager / Settings stores the "disabled" flag of each Run item.
 const APROVADO: &str = r"Software\Microsoft\Explorer\StartupApproved\Run";
 const NOME: &str = "K86";
-/// Argumento da linha de comando: abrir só na bandeja, sem mostrar a janela.
+/// Command-line argument: open only in the tray, without showing the window.
 pub const OCULTO: &str = "--bandeja";
 
 fn w(s: &str) -> Vec<u16> { s.encode_utf16().chain(Some(0)).collect() }
@@ -34,7 +34,7 @@ fn ler_run() -> Option<String> {
     Some(String::from_utf16_lossy(&buf[..n]))
 }
 
-/// O Windows marca o item desligado com o primeiro byte ímpar (0x03); ligado é 0x02 ou ausente.
+/// Windows marks a disabled item with an odd first byte (0x03); enabled is 0x02 or missing.
 fn desligado_pelo_windows() -> bool {
     let (chave, nome) = (w(APROVADO), w(NOME));
     let mut buf = [0u8; 12];
@@ -64,10 +64,10 @@ fn apagar(sub: &str) {
     unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, chave.as_ptr(), nome.as_ptr()); }
 }
 
-/// Devolve o estado real depois da mudança.
+/// Returns the real state after the change.
 pub fn mudar(valor: bool) -> bool {
     if valor {
-        // tira um "desligado" antigo do Windows, senão o item continuaria sem rodar
+        // removes an old "disabled" flag from Windows, otherwise the item would still not run
         apagar(APROVADO);
         gravar();
     } else {
@@ -77,7 +77,7 @@ pub fn mudar(valor: bool) -> bool {
     ligado()
 }
 
-/// Ao abrir: se a opção está ligada mas o app mudou de pasta (reinstalação, nova versão), corrige o caminho.
+/// On launch: if the option is on but the app moved folders (reinstall, new version), fixes the path.
 pub fn conferir_caminho() {
     if let (Some(atual), Some(certo)) = (ler_run(), comando()) {
         if !atual.eq_ignore_ascii_case(&certo) { gravar(); }

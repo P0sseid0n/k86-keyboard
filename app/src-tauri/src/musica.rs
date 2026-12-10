@@ -1,6 +1,6 @@
-//! Música com o som real do PC (PROTOCOL.md §6): quando a luz principal está no modo Música (20 ou 22),
-//! captura o que toca na saída de som (WASAPI loopback), calcula o espectro e manda 32 barras de 0 a 6
-//! a cada 40 ms (cmd 13, sem gravar na flash). O teclado não ouve o som sozinho: só funciona com o app aberto.
+//! Music with the PC's real sound (PROTOCOL.md §6): when the main light is in Music mode (20 or 22),
+//! captures what is playing on the sound output (WASAPI loopback), computes the spectrum and sends 32 bars from 0 to 6
+//! every 40 ms (cmd 13, without writing to flash). The keyboard does not hear sound by itself: this only works with the app open.
 
 use crate::teclado::K86;
 use serde::{Deserialize, Serialize};
@@ -22,7 +22,7 @@ const QUADRO: Duration = Duration::from_millis(40);
 
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub struct Config {
-    /// None: a saída padrão do Windows (acompanha quando ela muda)
+    /// None: the Windows default output (follows it when it changes)
     #[serde(default)]
     pub saida: Option<String>,
 }
@@ -80,14 +80,14 @@ impl Captura {
             r.ok()?;
             let cap: IAudioCaptureClient = cliente.GetService().ok()?;
             cliente.Start().ok()?;
-            // formato do mixer: quase sempre float de 32 bits; 16 bits inteiro como reserva
+            // mixer format: almost always 32-bit float; 16-bit integer as a fallback
             let bits = f.wBitsPerSample;
             if bits != 32 && bits != 16 { return None; }
             Some(Self { cliente, cap, canais: f.nChannels.max(1) as usize, float: bits == 32, taxa: f.nSamplesPerSec as f32, id: real })
         }
     }
 
-    /// Junta o que chegou desde a última leitura, em mono, no fim de `anel`.
+    /// Appends what arrived since the last read, in mono, to the end of `anel`.
     fn ler(&self, anel: &mut Vec<f32>) -> Option<usize> {
         let antes = anel.len();
         unsafe {
@@ -127,7 +127,7 @@ fn id_padrao(en: &IMMDeviceEnumerator) -> Option<String> {
     }
 }
 
-/// FFT radix 2 no lugar (re, im).
+/// In-place radix-2 FFT (re, im).
 fn fft(re: &mut [f32], im: &mut [f32]) {
     let n = re.len();
     let mut j = 0;
@@ -156,7 +156,7 @@ fn fft(re: &mut [f32], im: &mut [f32]) {
     }
 }
 
-/// Espectro → 32 faixas em escala logarítmica (50 Hz a 14 kHz), com ganho automático e queda suave.
+/// Spectrum → 32 bands on a logarithmic scale (50 Hz to 14 kHz), with automatic gain and smooth falloff.
 struct Analise { janela: Vec<f32>, pico: f32, nivel: [f32; BARRAS] }
 
 impl Analise {
@@ -179,13 +179,13 @@ impl Analise {
             let m = (a..z).map(|k| (re[k] * re[k] + im[k] * im[k]).sqrt()).fold(0.0, f32::max);
             *v = 20.0 * (m + 1e-6).log10();
         }
-        // ganho automático: o pico sobe na hora e desce devagar; 36 dB abaixo dele é zero
+        // automatic gain: the peak rises at once and falls slowly; 36 dB below it is zero
         let topo = db.iter().cloned().fold(f32::MIN, f32::max);
         self.pico = if topo > self.pico { topo } else { (self.pico - 0.15).max(-10.0) };
         let mut out = [0u8; BARRAS];
         for b in 0..BARRAS {
             let alvo = ((db[b] - (self.pico - 36.0)) / 36.0).clamp(0.0, 1.0) * 6.0;
-            // sobe na hora, desce no máximo 0,5 por quadro
+            // rises at once, falls at most 0.5 per frame
             self.nivel[b] = if alvo > self.nivel[b] { alvo } else { (self.nivel[b] - 0.5).max(alvo) };
             out[b] = self.nivel[b].round() as u8;
         }
@@ -212,7 +212,7 @@ fn laco(m: Arc<Musica>, k: Arc<K86>, emitir: impl Fn(Value)) {
         }
         tocando = true;
         let alvo = m.cfg.lock().unwrap().saida.clone();
-        // a saída escolhida mudou, ou a padrão do Windows mudou
+        // the chosen output changed, or the Windows default changed
         if conferir.elapsed() > Duration::from_secs(1) {
             conferir = Instant::now();
             let quer = alvo.clone().or_else(|| id_padrao(&en));
@@ -220,14 +220,14 @@ fn laco(m: Arc<Musica>, k: Arc<K86>, emitir: impl Fn(Value)) {
         }
         if cap.is_none() {
             cap = Captura::abrir(&en, alvo.as_deref());
-            if cap.is_none() && alvo.is_some() { cap = Captura::abrir(&en, None); } // a escolhida sumiu: usa a padrão
+            if cap.is_none() && alvo.is_some() { cap = Captura::abrir(&en, None); } // the chosen one disappeared: use the default
             if cap.is_none() { thread::sleep(Duration::from_secs(1)); continue; }
         }
         let c = cap.as_ref().unwrap();
         match c.ler(&mut anel) {
             None => { cap = None; continue; }
             Some(0) => {
-                // sem som, o loopback não manda nada: completa com silêncio para as barras caírem
+                // with no sound, loopback sends nothing: fill with silence so the bars fall
                 if ultimo_som.elapsed() > Duration::from_millis(60) {
                     let n = (c.taxa * ultimo_som.elapsed().as_secs_f32()) as usize;
                     anel.extend(std::iter::repeat(0.0).take(n.min(N)));

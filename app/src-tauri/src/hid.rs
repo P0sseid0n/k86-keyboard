@@ -33,7 +33,7 @@ pub fn caminhos() -> Vec<String> {
             let mut n = 0u32;
             SetupDiGetDeviceInterfaceDetailW(h, &d, null_mut(), 0, &mut n, null_mut());
             if n > 0 {
-                // alinhado a 4: cbSize (u32) + caminho UTF-16
+                // aligned to 4: cbSize (u32) + UTF-16 path
                 let mut buf = vec![0u32; (n as usize + 3) / 4 + 1];
                 let det = buf.as_mut_ptr() as *mut SP_DEVICE_INTERFACE_DETAIL_DATA_W;
                 (*det).cbSize = std::mem::size_of::<SP_DEVICE_INTERFACE_DETAIL_DATA_W>() as u32;
@@ -77,7 +77,7 @@ pub struct Dispositivo {
     h: HANDLE,
 }
 
-// Cada Dispositivo é usado por uma thread de cada vez.
+// Each Device is used by one thread at a time.
 unsafe impl Send for Dispositivo {}
 unsafe impl Sync for Dispositivo {}
 

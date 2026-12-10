@@ -1,6 +1,6 @@
 <script>
-  // Seção Lighting: escolher e ajustar a luz das teclas (cmd 7) e da lateral (cmd 8), inclusive a música
-  // com o som do PC, vendo o resultado no desenho. Papel da tela em .deslop/taste.md.
+  // Lighting section: choose and adjust the light of the keys (cmd 7) and of the side strip (cmd 8), including music
+  // with the PC's sound, watching the result on the drawing.
   import { onMount } from 'svelte';
   import { S, A, L, ack, mudarLuz, mudarOpcao, lerMusica, mudarSaidaMusica, lerAnim, alvoKnob, aoEvento } from './k86.svelte.js';
   import { criarDesenho } from './desenho.js';
@@ -19,14 +19,14 @@
   const off = $derived(S.conn === 'off');
 
   let aba = $state('keys');          // 'keys' | 'side'
-  let galeria;                       // volta deslizando ao sair do editor (como a galeria da Tela)
-  let editor = $state(null);         // null | { tipo: 'desenho', n } | { tipo: 'anim' }: editores separados
+  let galeria;                       // slides back when leaving the editor (like the Screen gallery)
+  let editor = $state(null);         // null | { tipo: 'desenho', n } | { tipo: 'anim' }: separate editors
 
-  // ---------- o que está no teclado agora ----------
+  // ---------- what is on the keyboard now ----------
   const luz = $derived(S.luz);
   const lat = $derived(S.lateral);
   const ef = $derived(efeitoDe(luz.modo));
-  // "Off" na grade = brilho 0; os ajustes do efeito somem até escolher um efeito de novo
+  // "Off" in the grid = brightness 0; the effect settings disappear until an effect is chosen again
   const apagada = $derived(luz.brilho === 0);
   const efTela = $derived(apagada ? null : ef);
   let memBrilho = 4;
@@ -38,19 +38,19 @@
   const dir = $derived(luz.opcao >> 4);
   const desenhoN = $derived((luz.opcao >> 4) & 3);
   const estilo = $derived(Math.min(2, luz.opcao >> 4));
-  // música e cor da tela apagam a lateral (PROTOCOL.md §5)
+  // music and screen color turn the side strip off (PROTOCOL.md §5)
   const lateralApagada = $derived([20, 21, 22].includes(luz.modo));
   const NOMES_FORA = { 21: 'Screen color', 23: 'Train', 24: 'Fireworks' };
 
-  // a última cor usada num efeito comum, para voltar a ela ao sair de Música, desenho ou animação
+  // the last color used in a regular effect, to go back to it when leaving Music, drawing or animation
   let memCor = { opcao: 7, rgb: [255, 255, 255] };
   $effect(() => { if (ef && !ef.musica && !ef.custom) memCor = { opcao: luz.opcao & 15, rgb: [...luz.rgb] }; });
-  // Custom: qual dos 4 (desenho 1–3 = 0–2, animação = 3) está no teclado, ou foi o último usado
+  // Custom: which of the 4 (drawing 1–3 = 0–2, animation = 3) is on the keyboard, or was the last used
   let memDesenho = $state(0), memCustom = $state(0);
   $effect(() => { if (luz.modo === 13) { memDesenho = desenhoN; memCustom = desenhoN; } if (luz.modo === 66) memCustom = 3; });
   const customAgora = $derived(luz.modo === 66 ? 3 : luz.modo === 13 ? desenhoN : null);
 
-  // ---------- simulação: a mesma cena no desenho grande e nas miniaturas ----------
+  // ---------- simulation: the same scene on the large drawing and on the thumbnails ----------
   let toques = [];
   const barrasDemo = t => Array.from({ length: 32 }, (_, i) => Math.max(0, Math.round(3 + 2.6 * Math.sin(i * .55 + t * 3) * Math.sin(t * 1.3 + i * .2))));
   function cfgPrincipal(extra = {}) {
@@ -59,8 +59,8 @@
   const cenaAgora = $derived(cena(cfgPrincipal(), () => toques));
   const cenaLatAgora = $derived(cenaLateral({ m: lateralApagada ? 0 : lat.modo, vel: Math.min(4, lat.vel), dir: lat.opcao >> 4, rgb: latCor, brilho: lat.brilho }));
 
-  // miniatura de cada efeito: com a cor atual quando o efeito aceita cor
-  // na miniatura a cor vai no tom cheio (o brilho fica de fora): o cinza B4B4B4 aparece como branco aceso
+  // thumbnail of each effect: with the current color when the effect accepts a color
+  // on the thumbnail the color goes at full tone (brightness is left out): gray B4B4B4 shows as lit white
   const cheia = c => { const m = Math.max(...c); return m ? c.map(v => Math.round(v * 255 / m)) : c; };
   const corMini = $derived(cor ? cheia(cor) : null);
   function miniDe(e) {
@@ -74,7 +74,7 @@
   }
   const miniLat = e => cenaLateral({ m: e.m, vel: 2, dir: 0, rgb: e.cor && latCor ? cheia(latCor) : null, brilho: 4 });
 
-  // ---------- desenho grande ----------
+  // ---------- large drawing ----------
   let svg, caixa, d = $state.raw();
   onMount(() => {
     d = criarDesenho({
@@ -88,26 +88,26 @@
     });
     if (S.conn !== 'off') d.ligar();
     lerMusica(); lerAnim();
-    // knob como na Home: gira e afunda com o botão físico
+    // knob as on Home: turns and sinks with the physical knob
     const sair = aoEvento(ev => {
       if (ev.t !== 'knob') return;
       if (ev.n === 2) d.apertar(); else d.girar(ev.n === 1 ? 1 : -1);
     });
     return () => { sair(); d.destruir(); };
   });
-  // fora da Lighting o desenho não anima
+  // outside Lighting the drawing does not animate
   $effect(() => { d?.pausar(!ativa); });
-  // ... e mostra na escala o volume do que ele controla
+  // ... and shows on the scale the volume of what it controls
   const alvoK = $derived(alvoKnob());
   $effect(() => { const v = { vol: alvoK.vol, mudo: alvoK.mudo, nome: alvoK.nome }; S.conn; d?.volume(v); });
   $effect(() => { S.conn; S.ledoff; S.win; S.wasd; S.caps; cenaAgora; cenaLatAgora; d?.pintar(); });
 
-  // ---------- mudanças ----------
+  // ---------- changes ----------
   function escolherEfeito(e) {
     const q = quebraSinc(e, null);
     if (q) return avisarSinc(`Keys: ${e.nome}`, q, () => escolherEfeito(e));
     aplicarEfeito(e);
-    // com o efeito sincronizado, a lateral vai junto (o $effect de baixo faz isso ao ver o modo novo)
+    // with the effect synced, the side strip goes along (the $effect below does that when it sees the new mode)
   }
   function aplicarEfeito(e) {
     if (e.desligado) { if (!apagada) mudarLuz('luz', { brilho: 0 }, 'luzEfeito'); return; }
@@ -119,7 +119,7 @@
     let novo;
     if (e.custom) return escolherCustom(memCustom === 3 && !L.anim ? memDesenho : memCustom);
     if (e.musica) {
-      const rgb = cor ? paraLed(cor) : memCor.rgb;   // cor está na escala da tela; memCor, na do LED
+      const rgb = cor ? paraLed(cor) : memCor.rgb;   // cor is on the screen scale; memCor, on the LED scale
       novo = { modo: 20, opcao: cor ? 4 : 0, rgb: [...rgb], brilho };
     } else {
       const comum = ef && !ef.musica && !ef.custom;
@@ -129,11 +129,11 @@
     mudarLuz('luz', novo, 'luzEfeito');
   }
 
-  // Custom: desenho n (0–2) no modo 13, ou a animação guardada (3), reenviada inteira
+  // Custom: drawing n (0–2) in mode 13, or the saved animation (3), resent in full
   function escolherCustom(n) {
     if (n === customAgora && !apagada) return;
     if (sinc) return avisarSinc(`Keys: ${n === 3 ? 'Animation' : `Drawing ${n + 1}`}`, 'off', () => escolherCustom(n));
-    // o teclado guarda os quadros ao trocar de modo (testado em 04/12/2026): basta voltar ao modo 66, sem reenviar
+    // the keyboard keeps the frames when switching modes (tested on 2026-12-04): just go back to mode 66, without resending
     if (n === 3) {
       if (L.anim) mudarLuz('luz', { modo: 66, vel: 4, brilho: 4, opcao: 0, rgb: [0, 0, 0] }, 'luzCustom');
       else editor = { tipo: 'anim' };
@@ -142,11 +142,11 @@
     mudarLuz('luz', { modo: 13, opcao: n << 4, rgb: [0, 0xC8, 0xC8], brilho: luz.brilho || memBrilho }, 'luzCustom');
   }
 
-  // cor: amostra de fábrica (nibble) na luz comum; RGB na música e na lateral, sempre convertido para o LED
+  // color: factory swatch (nibble) for the regular light; RGB for music and the side strip, always converted for the LED
   const led = c => (Array.isArray(c) ? paraLed(c) : [...c.led]);
   function escolherCor(c, qual = 'luz', doSinc = false) {
     if (qual === 'side') {
-      // escolher outra cor na lateral solta da cor das teclas: avisa antes
+      // choosing another color on the side strip unlinks it from the keys' color: warn first
       if (!doSinc && sinc) return avisarSinc('Side strip: another color', 'off', () => escolherCor(c, qual));
       const campos = c === null ? { opcao: (lat.opcao & 0xF0) | 8 } : { opcao: (lat.opcao & 0xF0) | 7, rgb: led(c) };
       return mudarLuz('lateral', campos, 'latCor');
@@ -165,7 +165,7 @@
   }
 
   const igual = (a, b) => a && b && a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
-  // qual amostra está escolhida: índice em CORES, 'multi' ou 'custom'
+  // which swatch is chosen: index in CORES, 'multi' or 'custom'
   function amostraAtual(l, c, lateral) {
     if (c === null) return 'multi';
     const t = l.opcao & 15;
@@ -178,16 +178,16 @@
   const amostra = $derived(amostraAtual(luz, cor, false));
   const latAmostra = $derived(amostraAtual(lat, latCor, true));
 
-  // lateral com a mesma cor das teclas: só quando as teclas têm uma cor (efeito comum com cor, aceso)
-  // a ida e volta pelo LED (gama) arredonda alguns valores, então compara com folga
+  // side strip with the same color as the keys: only when the keys have one color (regular effect with color, lit)
+  // the round trip through the LED (gamma) rounds some values, so compare with some tolerance
   const perto = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 4);
   const corTeclas = $derived(efTela?.cor ? cor : undefined);
   const latIgual = $derived(corTeclas === null ? latCor === null : !!(corTeclas && latCor && perto(corTeclas, latCor)));
 
-  // ---------- sincronizar a lateral com as teclas ----------
-  // nível: 'off' | 'cor' (só a cor) | 'tudo' (cor e efeito). As teclas mandam; guardado só nesta máquina.
-  // Cor: só com uma cor nas teclas (efeito comum com cor; Música apaga a lateral) e um efeito com cor na lateral.
-  // Efeito: o par de mesmo nome na outra luz (Off, Static, Breathing, Neon, Wave, Snake); sem par, não sincroniza.
+  // ---------- sync the side strip with the keys ----------
+  // level: 'off' | 'cor' (color only) | 'tudo' (color and effect). The keys lead; saved on this machine only.
+  // Color: only with one color on the keys (regular effect with color; Music turns the side strip off) and an effect with color on the side strip.
+  // Effect: the pair with the same name on the other light (Off, Static, Breathing, Neon, Wave, Snake); with no pair, it does not sync.
   const teclasSincam = e => !!e && !e.desligado && !e.custom && !e.musica && !!e.cor;
   const parLateral = e => (e ? LATERAIS.find(x => x.nome === e.nome) : undefined);
   const parTeclas = e => EFEITOS.find(x => x.nome === e.nome);
@@ -209,7 +209,7 @@
     ['tudo', { label: 'Color, effect and speed', fixa: nivel !== 'tudo' && !podeTudo }],
   ]);
 
-  // trocar para algo que não sincroniza pede um aviso antes. Devolve o nível que fica, ou null se nada quebra.
+  // switching to something that does not sync asks first. Returns the level that remains, or null if nothing breaks.
   function quebraSinc(eTeclas, eLat) {
     if (!sinc) return null;
     if (eTeclas) {
@@ -217,17 +217,17 @@
       if (nivel === 'tudo') return parLateral(eTeclas) ? null : teclasSincam(eTeclas) ? 'cor' : 'off';
       return teclasSincam(eTeclas) ? null : 'off';
     }
-    if (nivel === 'tudo') return null;     // toda lateral tem par nas teclas: as teclas vão junto
+    if (nivel === 'tudo') return null;     // every side strip effect has a pair on the keys: the keys go along
     return eLat.cor ? null : 'off';
   }
   let aviso = $state(null);   // null | { troca, fica, seguir }
   function avisarSinc(troca, fica, seguir) { aviso = { troca, fica, seguir }; }
-  // se o modo mudar por outro caminho (Fn no teclado, outra escolha), o aviso pendente já não vale
+  // if the mode changes another way (Fn on the keyboard, another choice), the pending warning no longer applies
   $effect(() => { luz.modo; lat.modo; aviso = null; });
   function confirmarAviso() { const { seguir, fica } = aviso; aviso = null; mudarNivel(fica); seguir(); }
 
-  // cor: copia uma vez por mudança das teclas (ou do efeito da lateral), não a cada leitura:
-  // se a gravação falhar e a lateral voltar, não fica tentando em laço
+  // color: copies once per change of the keys (or of the side strip effect), not on every read:
+  // if the write fails and the side strip reverts, it does not keep retrying in a loop
   let ultimoSinc = null, ultimoModo = null, ultimaVel = null;
   $effect(() => {
     if (!sinc || corTeclas === undefined || !latEf?.cor || lateralApagada) return;
@@ -236,7 +236,7 @@
     ultimoSinc = chave;
     if (!latIgual) escolherCor(corTeclas, 'side', true);
   });
-  // efeito: quando o efeito das teclas muda, a lateral vai para o par dele
+  // effect: when the keys' effect changes, the side strip goes to its pair
   $effect(() => {
     if (nivel !== 'tudo') return;
     const par = parLateral(efTeclas);
@@ -244,7 +244,7 @@
     ultimoModo = efTeclas.nome;
     if (par.m !== lat.modo) aplicarEfeitoLateral(par);
   });
-  // velocidade (no nível 'tudo'): as duas na escala da tela, 0 = lenta e 4 = rápida; só quando os dois efeitos têm velocidade
+  // speed (at level 'tudo'): both on the screen scale, 0 = slow and 4 = fast; only when both effects have speed
   $effect(() => {
     if (nivel !== 'tudo' || !efTela?.vel || !latEf?.vel || lateralApagada) return;
     const chave = JSON.stringify([vel, lat.modo, efTeclas.nome]);
@@ -262,22 +262,22 @@
     const q = quebraSinc(null, e);
     if (q) return avisarSinc(`Side strip: ${e.nome}`, q, () => escolherEfeitoLateral(e));
     aplicarEfeitoLateral(e);
-    // efeito sincronizado: as teclas vão para o par (e o $effect acima não mexe de volta, já bate)
+    // synced effect: the keys go to the pair (and the $effect above does not move it back, it already matches)
     if (nivel === 'tudo') { const p = parTeclas(e); ultimoModo = p.nome; if (p !== efTeclas) aplicarEfeito(p); }
   }
   function aplicarEfeitoLateral(e) {
-    // brilho 0 apaga a lateral; de 1 a 4 parecem quase iguais (PROTOCOL.md §5), então fica no 4
+    // brightness 0 turns the side strip off; 1 to 4 look almost the same (PROTOCOL.md §5), so it stays at 4
     const campos = { modo: e.m, brilho: lat.brilho || 4 };
-    if (e.m === 5) campos.opcao = lat.opcao & 15;      // na cobra, o nibble alto 1 apaga a lateral
-    if (e.m === 3) campos.opcao = 8;                   // neon: o app oficial grava multicolorida
-    else if ((lat.opcao & 15) < 7) campos.opcao = 7;   // cor de paleta do Fn + V vira RGB
+    if (e.m === 5) campos.opcao = lat.opcao & 15;      // on snake, a high nibble of 1 turns the side strip off
+    if (e.m === 3) campos.opcao = 8;                   // neon: the official app writes multicolor
+    else if ((lat.opcao & 15) < 7) campos.opcao = 7;   // a palette color from Fn + V becomes RGB
     mudarLuz('lateral', campos, 'latEfeito');
   }
 
-  // ---------- grade de escolha: setas andam e escolhem, como num grupo de rádio ----------
-  // seletor: quando cada opção fica dentro de um cartão, acha as irmãs pelo grupo inteiro
+  // ---------- choice grid: arrows move and choose, like a radio group ----------
+  // selector: when each option sits inside a card, finds the siblings across the whole group
   function setas(e, lista, i, cols, escolher, seletor = null) {
-    // sem número fixo: conta quantas cabem na primeira linha da grade
+    // no fixed number: counts how many fit on the first row of the grid
     if (!cols) { const f = [...e.currentTarget.parentElement.children]; cols = f.filter(x => x.offsetTop === f[0].offsetTop).length; }
     const passo = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key];
     let j = passo !== undefined ? i + passo : e.key === 'Home' ? 0 : e.key === 'End' ? lista.length - 1 : -1;
@@ -289,7 +289,7 @@
   const selEfeito = $derived(apagada ? 0 : EFEITOS.indexOf(ef));
   const selLateral = $derived(LATERAIS.findIndex(e => e.m === lat.modo));
 
-  // ---------- cor livre ----------
+  // ---------- free color ----------
   let livre = $state(null); // null | { qual, h, s }
   function abrirLivre(qual, c) {
     const [r, g, b] = c ?? [255, 255, 255];
@@ -305,9 +305,9 @@
   }
   function aplicarLivre() { if (livre) escolherCor(rgbLivre, livre.qual); }
 
-  // cores livres salvas (só neste PC): aparecem depois do "+", com um cadeado; valem para as teclas e a lateral
+  // saved free colors (this PC only): appear after the "+", with a lock; they apply to the keys and the side strip
   const MAX_SALVAS = 8;
-  // cadeado branco em cor escura, escuro em cor clara
+  // white lock on a dark color, dark on a light color
   const escura = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b < 140;
   const salvaIdx = $derived(rgbLivre ? AJ.cores.findIndex(x => perto(x, rgbLivre)) : -1);
   function alternarSalva() {
@@ -316,10 +316,10 @@
     salvarAjustes();
   }
 
-  // ---------- música: de onde vem o som ----------
+  // ---------- music: where the sound comes from ----------
   const opSaidas = $derived([['', { label: 'Windows default output' }], ...A.saidas.map(s => [s.id, { label: s.nome }])]);
 
-  // selo ao lado do nome: o que o efeito tem de diferente
+  // badge next to the name: what is different about the effect
   const SELOS = {
     reage: { dica: 'Reacts to key presses', svg: '<rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M8 4.5V2M4.8 5.2L3.6 4M11.2 5.2L12.4 4"/>' },
     musica: { dica: 'Reacts to PC sound', svg: '<path d="M6 12V3.5l6.5-1.3V10.5"/><circle cx="4.5" cy="12" r="1.8"/><circle cx="11" cy="10.5" r="1.8"/>' },
@@ -327,7 +327,7 @@
     proprias: { dica: 'Uses its own colors', svg: '<circle class="c1" cx="4.5" cy="9.5" r="2.2"/><circle class="c2" cx="8" cy="5.5" r="2.2"/><circle class="c3" cx="11.5" cy="9.5" r="2.2"/>' },
   };
   const seloDe = e => e.reage ? SELOS.reage : e.musica ? SELOS.musica : e.custom ? SELOS.custom
-                    : !e.cor && !e.desligado && e.m !== 0 ? SELOS.proprias : null; // m 0 = Off da lateral
+                    : !e.cor && !e.desligado && e.m !== 0 ? SELOS.proprias : null; // m 0 = side strip Off
 </script>
 
 <div class="reveal" class:on={off}><div>
@@ -387,7 +387,7 @@
 
     <div id="painel" role="tabpanel" aria-labelledby={aba === 'keys' ? 'tab-keys' : 'tab-side'} class="painel">
       {#if aba === 'keys'}
-        <!-- efeitos da luz das teclas -->
+        <!-- key light effects -->
         <section aria-labelledby="efTit" class="min-w-0">
           <div class="mb-3 flex items-center gap-2">
             <h2 id="efTit" class="text-[15px] font-semibold">Effect</h2>
@@ -408,7 +408,7 @@
           </div>
         </section>
 
-        <!-- ajustes do efeito escolhido -->
+        <!-- settings of the chosen effect -->
         <section aria-label="{apagada ? 'Off' : efTela?.nome ?? 'Effect'} settings" class="ajustes">
           {#if apagada}<p class="nota">The keys are off. Pick an effect to turn them back on. The side strip keeps its own light.</p>{/if}
           {#if efTela?.musica}
@@ -429,7 +429,7 @@
           {/if}
 
           {#if efTela?.custom}
-            <!-- cartões: miniatura grande, nome e o Edit de cada um (2 × 2) -->
+            <!-- cards: large thumbnail, name and the Edit of each one (2 × 2) -->
             <div class="flex items-center gap-2 pt-4">
               <h2 id="csTit" class="text-[15px] font-semibold">Custom lighting</h2>
               <Ack a={ack.luzCustom} />
@@ -496,7 +496,7 @@
           {/if}
 
           {#if efTela && luz.modo !== 66}
-            <!-- de 1 a 4: o 0 apaga as teclas, e apagar é o efeito Off da grade -->
+            <!-- 1 to 4: 0 turns the keys off, and turning off is the Off effect in the grid -->
             {@render faixa('brTit', 'Brightness', Math.max(1, Math.min(4, luz.brilho)), v => mudarLuz('luz', { brilho: v }, 'luzBrilho'), ack.luzBrilho,
                            `${Math.max(1, Math.min(4, luz.brilho))}`, 'sol', 1)}
           {/if}
@@ -517,7 +517,7 @@
           {/if}
         </section>
       {:else}
-        <!-- luz lateral -->
+        <!-- side strip -->
         <section aria-labelledby="latTit" class="min-w-0">
           <div class="mb-3 flex items-center gap-2">
             <h2 id="latTit" class="text-[15px] font-semibold">Effect</h2>
@@ -595,7 +595,7 @@
         <Ack {a} />
       </div>
       {#if pontas === 'sol'}
-        <!-- brilho: lâmpada fraca na ponta de baixo, forte na de cima -->
+        <!-- brightness: dim bulb at the bottom end, bright at the top -->
         <div class="pontas sol" aria-hidden="true">
           <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6"/><path d="M10 4.5v1M10 14.5v1M4.5 10h1M14.5 10h1"/></svg>
           <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.2"/><path d="M10 2v2.5M10 15.5V18M2 10h2.5M15.5 10H18M4.3 4.3l1.8 1.8M13.9 13.9l1.8 1.8M4.3 15.7l1.8-1.8M13.9 6.1l1.8-1.8"/></svg>
@@ -606,7 +606,7 @@
 {/snippet}
 
 {#snippet direcoes(id, nomes, m, valor, mudar, a)}
-  <!-- setas no lugar de palavras longas; o nome completo fica no rótulo acessível -->
+  <!-- arrows instead of long words; the full name stays in the accessible label -->
   {@const curto = { 4: ['→', '←', '↓', '↑'], 12: ['→', '←'], 15: ['↺', '↻'], lat: ['To front', 'To back'] }[m]}
   <div class="linha">
     <span id={id} class="rot">Direction</span>
@@ -651,21 +651,21 @@
 {/snippet}
 
 <style>
-  /* a largura acompanha a da janela (a página ocupa a largura toda), até a largura máxima do teclado
-     na Home (conteúdo de 1180 px menos 48 px de margem de cada lado) */
+  /* the width follows the window's (the page takes the full width), up to the keyboard's maximum width
+     on Home (1180 px of content minus 48 px of margin on each side) */
   .kb-luz { width: 100%; max-width: 1084px; height: auto; filter: drop-shadow(0 6px 10px rgba(15,23,42,.08)); }
 
-  /* clip: a lista fechada do Sound (largura do nome mais longo) não pode criar rolagem horizontal */
+  /* clip: the closed Sound list (width of the longest name) must not create horizontal scrolling */
   .painel { display: grid; grid-template-columns: minmax(0, 1fr) 392px; gap: 40px; align-items: start; overflow-x: clip; overflow-clip-margin: 16px; }
 
-  /* miniaturas de largura fixa: cabem quantas a janela permitir, sem esticar */
+  /* fixed-width thumbnails: as many fit as the window allows, without stretching */
   .grade { display: grid; grid-template-columns: repeat(auto-fill, 136px); gap: 14px 12px; }
   .ef { display: flex; flex-direction: column; gap: 6px; padding: 4px; margin: -4px; border-radius: 10px; text-align: left; transition: background .15s var(--ease); }
   .ef .mini { display: block; padding: 6px; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 1px #e2e8f0; transition: box-shadow .2s var(--ease); }
   .ef:hover .mini { box-shadow: inset 0 0 0 1px #94a3b8; }
   .ef[aria-checked="true"] .mini { box-shadow: inset 0 0 0 2px #020617; }
-  /* selo na linha do nome, à direita: fora da miniatura para não tampar o efeito */
-  /* nome numa linha só: a coluna de 136px cabe o mais longo ("Fade on press") com o selo */
+  /* badge on the name line, on the right: outside the thumbnail so it does not cover the effect */
+  /* name on a single line: the 136px column fits the longest one ("Fade on press") with the badge */
   .ef .nome { display: flex; align-items: center; justify-content: space-between; gap: 6px; white-space: nowrap; }
   .selo { flex: none; display: grid; place-items: center; color: #475569; }
   .selo svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -694,7 +694,7 @@
   .am.livre:not([style*="--c"]) { background: #fff; box-shadow: inset 0 0 0 2px #64748b; }
   .am.livre svg { width: 14px; height: 14px; fill: none; stroke: #334155; stroke-width: 1.8; stroke-linecap: round; }
 
-  /* cor salva: cadeado no meio da bolinha, longe do anel de seleção */
+  /* saved color: lock in the middle of the dot, away from the selection ring */
   .cadeado { display: grid; place-items: center; color: #020617; opacity: .75; }
   .cadeado.claro { color: #fff; opacity: .9; }
   .cadeado svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
@@ -738,7 +738,7 @@
   .faixa:active::-webkit-slider-thumb { transform: scale(1.15); }
   .faixa:focus-visible { outline: none; }
   .faixa:focus-visible::-webkit-slider-thumb { outline: 2px solid #020617; outline-offset: 2px; }
-  /* matiz e saturação: o trilho mostra a própria cor (é dado, não enfeite) */
+  /* hue and saturation: the track shows the color itself (it is data, not decoration) */
   .faixa.matiz::-webkit-slider-runnable-track { background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
   .faixa.sat::-webkit-slider-runnable-track { background: linear-gradient(to right, #fff, var(--forte)); box-shadow: inset 0 0 0 1px rgba(2,6,23,.15); }
   .pontas.sol { align-items: center; }

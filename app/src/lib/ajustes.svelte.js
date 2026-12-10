@@ -1,6 +1,6 @@
-// Ajustes do app (só desta máquina), guardados no localStorage.
+// App settings (this machine only), saved in localStorage.
 const CHAVE = 'k86.ajustes';
-// veu: opacidade do véu slate-50 sobre o acrílico, em %; cores: cores livres salvas na Lighting ([r, g, b])
+// veu: opacity of the slate-50 veil over the acrylic, in %; cores: free colors saved in Lighting ([r, g, b])
 const PADRAO = { veu: 50, cores: [] };
 
 function ler() {

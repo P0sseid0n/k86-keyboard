@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Janela principal",
+  "description": "Main window and tray popup",
   "windows": [
     "main",
     "bandeja"

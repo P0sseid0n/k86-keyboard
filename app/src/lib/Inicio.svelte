@@ -15,7 +15,7 @@
   const OPTS = [['win', 'Win key lock', ['Fn', 'Win']], ['wasd', 'WASD as arrows', null], ['ledoff', 'All lights off', ['Fn', ']']]];
   const TECLAS = { win: ['MetaLeft'], wasd: ['KeyW', 'KeyA', 'KeyS', 'KeyD'], ledoff: [] };
 
-  // as cores das teclas e da lateral, como na prévia da Lighting (o brilho de fundo continua)
+  // the colors of the keys and the side strip, as in the Lighting preview (the background glow stays)
   let toques = [];
   const cenas = $derived(cenasAgora(S.luz, S.lateral, L, () => toques));
 
@@ -38,14 +38,14 @@
       if (ev.t === 'knob') gesto(['left', 'right', 'press'][ev.n]);
       if (ev.t === 'aviso' && ev.teclas?.length) d.afundar(ev.teclas, 0);
     });
-    // com o mapa de fábrica, o botão manda as teclas de volume do PC (só chegam com a janela em foco)
+    // with the factory map, the knob sends the PC volume keys (they only arrive with the window focused)
     const tecla = e => {
-      if (Date.now() - ultimoGesto < 400) return; // o próprio app repassa o giro ao Windows: já foi animado
+      if (Date.now() - ultimoGesto < 400) return; // the app itself passes the turn to Windows: already animated
       if (e.key === 'AudioVolumeUp') gesto('right');
       if (e.key === 'AudioVolumeDown') gesto('left');
       if (e.key === 'AudioVolumeMute') gesto('press');
     };
-    // roda do mouse sobre o knob: faz o mesmo que girar o botão (só nas ações de volume)
+    // mouse wheel over the knob: does the same as turning the knob (volume actions only)
     const roda = e => {
       if (!d.noKnob(e.target) || off || alvo.vol === null) return;
       e.preventDefault();
@@ -58,7 +58,7 @@
     return () => { sair(); removeEventListener('keydown', tecla); svg.removeEventListener('wheel', roda); d.destruir(); desenho.atual = null; };
   });
 
-  // fora da Home o desenho não anima (as cores continuam certas quando ela volta)
+  // outside Home the drawing does not animate (the colors are still right when it comes back)
   $effect(() => { desenho.atual?.pausar(!ativa); });
 
   $effect(() => {
@@ -66,7 +66,7 @@
     desenho.atual?.pintar();
   });
 
-  // ---------- knob vivo: acompanha o botão físico e mostra o volume do que ele controla ----------
+  // ---------- live knob: follows the physical knob and shows the volume of what it controls ----------
   const alvo = $derived(alvoKnob());
   let ultimoGesto = 0, ultimoGiro = 0, volAntes = null;
   function gesto(g) {
@@ -78,12 +78,12 @@
   $effect(() => {
     const v = { vol: alvo.vol, mudo: alvo.mudo, nome: alvo.nome }; S.conn;
     desenho.atual?.volume(v);
-    // sem aviso do giro (teclas de volume com a janela fora de foco), gira pela mudança do volume
+    // without a turn event (volume keys with the window out of focus), it turns from the volume change
     if (v.vol !== null && volAntes !== null && v.vol !== volAntes && Date.now() - ultimoGiro > 400 && !reduce) desenho.atual?.girar(v.vol > volAntes ? 1 : -1);
     volAntes = v.vol;
   });
 
-  // ---------- bloquear teclas: liga com um clique; desbloqueia segurando o botão com o mouse ----------
+  // ---------- lock keys: turns on with a click; unlocks by holding the button with the mouse ----------
   const SEGURAR = 1500;
   let erroBloqueio = $state(''), segurando = $state(false), timerSegurar = 0;
   async function bloquear() {
@@ -105,7 +105,7 @@
   }
 </script>
 
-<!-- o desenho fica no meio do espaço livre; os blocos descem até a base, na linha do pé da barra lateral -->
+<!-- the drawing sits in the middle of the free space; the blocks go down to the bottom, in line with the sidebar's foot -->
 <div class="flex flex-1 flex-col justify-center gap-7">
 <svg bind:this={svg} id="kb" class="block w-full" role="img" aria-label="K86 overview"></svg>
 
@@ -118,7 +118,7 @@
 </div></div>
 </div>
 
-<!-- fora do bloco que some sem teclado: o bloqueio vale para o PC todo, mesmo se o K86 desconectar -->
+<!-- outside the block that disappears without a keyboard: the lock applies to the whole PC, even if the K86 disconnects -->
 {#if ui.bloqueio}
 <div class="pt-3" transition:abrir>
   <div class="lock-panel glass g-side flex items-center justify-between gap-6 px-5 py-4" role="status">
@@ -139,7 +139,7 @@
 </div>
 {/if}
 
-<!-- folga com margem negativa: o .reveal corta o que passa da borda, inclusive a sombra dos blocos -->
+<!-- room via negative margin: .reveal clips what goes past the edge, including the blocks' shadow -->
 <div class="reveal" class:on={!off} class:folga={!off}><div><div class="px-6 pb-3 pt-3">
   <section aria-labelledby="qsTitle">
     <h2 id="qsTitle" class="sr-only">Quick settings</h2>

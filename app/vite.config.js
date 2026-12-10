@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 
-// Porta fixa: o Tauri abre http://localhost:1420 no modo de desenvolvimento
+// Fixed port: Tauri opens http://localhost:1420 in development mode
 export default defineConfig({
   plugins: [svelte()],
   clearScreen: false,

@@ -1,7 +1,6 @@
 <script>
-  // Editor de cor por tecla: os 3 desenhos (modo 13, cmd 12) e a animação por tecla (modo 66, cmds 24/25).
-  // Pinta no app e grava só no "Save to keyboard": cada gravação pisca o teclado e ocupa a flash (SAFETY.md).
-  // Papel da tela em .deslop/taste.md.
+  // Per-key color editor: the 3 drawings (mode 13, cmd 12) and the per-key animation (mode 66, cmds 24/25).
+  // Paints in the app and writes only on "Save to keyboard": each write blinks the keyboard and wears the flash (SAFETY.md).
   import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { S, L, enviarAnim } from './k86.svelte.js';
@@ -12,11 +11,11 @@
   import { flip } from 'svelte/animate';
   import { abrir, chegar, flipDur, ease } from './movimento.js';
 
-  // dois editores com as mesmas ferramentas: tipo 'desenho' (inicio = desenho 0–2) ou 'anim' (animação por tecla)
+  // two editors with the same tools: type 'desenho' (inicio = drawing 0–2) or 'anim' (per-key animation)
   let { tipo = 'desenho', inicio = 0, aoSair } = $props();
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const MAX_QUADROS = 16;                   // provisório: só 4 quadros foram testados (PROTOCOL.md §9)
+  const MAX_QUADROS = 16;                   // provisional: only 4 frames were tested (PROTOCOL.md §9)
   const PRETO = [0, 0, 0];
   const U = 50, G = 5, PAD = 14;
   const TECLAS = layoutTeclas().map((t, i) => ({ ...t, i, px: PAD + t.x * U, py: PAD + t.y * U, pw: t.w * U - G, ph: U - G }));
@@ -30,21 +29,21 @@
     ['erase', 'Erase', '<path d="M8 16.5h9M3.6 12.4l7.8-7.8a1.6 1.6 0 0 1 2.3 0l2.7 2.7a1.6 1.6 0 0 1 0 2.3L10 16.5H7.7z"/><path d="M7 9l5 5"/>', 'E'],
   ];
 
-  // rascunhos: um por alvo, enquanto o editor está aberto. desenho = { código: [r,g,b] }
+  // drafts: one per target, while the editor is open. desenho = { code: [r,g,b] }
   const vazio = () => Object.fromEntries(TECLAS.map(t => [t.code, [...PRETO]]));
   const copia = d => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, [...v]]));
   // svelte-ignore state_referenced_locally
-  let alvo = $state(tipo === 'anim' ? 3 : inicio);   // só o valor de entrada; depois o seletor manda
-  let rascunhos = $state([null, null, null, null]);   // 0–2: desenho; 3: { quadros: [desenho], pausa }
-  let salvos = $state([null, null, null, null]);      // o que está no teclado (ou guardado), para saber se mudou
+  let alvo = $state(tipo === 'anim' ? 3 : inicio);   // only the initial value; after that the selector leads
+  let rascunhos = $state([null, null, null, null]);   // 0–2: drawing; 3: { quadros: [drawing], pausa }
+  let salvos = $state([null, null, null, null]);      // what is on the keyboard (or saved), to know whether it changed
   let lendo = $state(false), erroLeitura = $state('');
   let quadro = $state(0);
   let ferramenta = $state('brush');
   let cor = $state([239, 68, 68]);
-  let livre = $state(null);                           // { h, s } com o painel de cor livre aberto
+  let livre = $state(null);                           // { h, s } with the free color panel open
   let tocando = $state(false), tq = $state(0);
-  let versao = $state(0);                            // sobe a cada pincelada: a miniatura do quadro redesenha
-  let saindo = $state(false);                         // pergunta "Discard changes?"
+  let versao = $state(0);                            // goes up with every stroke: the frame thumbnail redraws
+  let saindo = $state(false);                         // asks "Discard changes?"
   let envio = $state(null), msg = $state(''), erro = $state(false);
 
   const ehAnim = $derived(alvo === 3);
@@ -52,10 +51,10 @@
   const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const mudou = i => rascunhos[i] && salvos[i] && !igual(rascunhos[i], salvos[i]);
   const algumMudou = $derived((tipo === 'anim' ? [3] : [0, 1, 2]).some(mudou));
-  let nova = $state(false);                           // animação que nunca foi guardada: mostra a explicação
+  let nova = $state(false);                           // animation that was never saved: shows the explanation
   const off = $derived(S.conn === 'off');
 
-  // ---------- carregar ----------
+  // ---------- load ----------
   async function carregar(i) {
     if (rascunhos[i]) return;
     erroLeitura = '';
@@ -68,7 +67,7 @@
       return;
     }
     if (L.desenhos[i]) { salvos[i] = completar(naTela(L.desenhos[i])); rascunhos[i] = copia(salvos[i]); return; }
-    // o app nunca viu este desenho: mostra-o na luz e lê (o teclado só devolve o desenho exibido)
+    // the app has never seen this drawing: show it on the light and read it (the keyboard only returns the drawing on display)
     lendo = true;
     const r = await invoke('desenho_ler', { n: i }).catch(() => null);
     lendo = false;
@@ -78,7 +77,7 @@
     L.desenhos[i] = noLed(d); try { localStorage.setItem('k86.desenhos', JSON.stringify(L.desenhos)); } catch {}
     salvos[i] = d; rascunhos[i] = copia(d);
   }
-  // primeira animação: 3 quadros de exemplo, uma faixa vermelha andando da esquerda para a direita
+  // first animation: 3 sample frames, a red band moving from left to right
   function exemplo() {
     const quadros = [0, 1, 2].map(f => Object.fromEntries(TECLAS.map(t => {
       const cx = t.x + t.w / 2;
@@ -88,7 +87,7 @@
   }
   const copiaAnim = a => ({ quadros: a.quadros.map(copia), pausa: a.pausa });
   const completar = d => ({ ...vazio(), ...copia(d) });
-  // o editor pinta com a cor da tela; o teclado, o cache (L.desenhos) e o animacao.json guardam o RGB do LED
+  // the editor paints with the screen color; the keyboard, the cache (L.desenhos) and animacao.json store the LED RGB
   const naTela = d => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, daLed(v)]));
   const noLed = d => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, paraLed(v)]));
   const deHex = h => completar(naTela(Object.fromEntries(Object.entries(h).map(([k, v]) => [k, Array.isArray(v) ? v : [0, 2, 4].map(i => parseInt(v.slice(i, i + 2), 16))]))));
@@ -96,7 +95,7 @@
 
   $effect(() => { if (!off) carregar(alvo); });
 
-  // ---------- pintar ----------
+  // ---------- paint ----------
   let pintando = false, superficie;
   function aplicar(code, primeiro) {
     const d = desenhoAtual; if (!d || tocando || lendo) return;
@@ -119,7 +118,7 @@
   function mover(e) { if (!pintando) return; const c = teclaEm(e); if (c) aplicar(c, false); }
   function subir() { pintando = false; }
 
-  // teclado: as setas andam pelas teclas do desenho, Espaço/Enter usa a ferramenta
+  // keyboard: arrows move across the keys of the drawing, Space/Enter uses the tool
   let cursor = $state(0), focoTeclado = $state(false);
   function teclaSuperficie(e) {
     const t = TECLAS[cursor];
@@ -139,7 +138,7 @@
     return `${t.l || t.code}: ${!c || c.every(v => v === 0) ? 'off' : nomeRgb(c)}`;
   });
 
-  // atalhos das ferramentas (B, F, I, E) com o foco no editor
+  // tool shortcuts (B, F, I, E) with focus in the editor
   function atalho(e) {
     if (e.target.closest?.('input, [role="listbox"]') || e.ctrlKey || e.altKey || e.metaKey) return;
     const f = FERRAMENTAS.find(f => f[3] === e.key.toUpperCase());
@@ -149,7 +148,7 @@
   const luzTecla = c => (!c || c.every(v => v === 0) ? null : c);
   const legenda = c => { const l = luzTecla(c); return l && (.299 * l[0] + .587 * l[1] + .114 * l[2]) / 255 < .55 ? '#fff' : '#020617'; };
 
-  // ---------- cor ----------
+  // ---------- color ----------
   const igualCor = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
   const amostra = $derived(CORES.findIndex(c => igualCor(c.rgb, cor)));
   function abrirLivre() {
@@ -161,7 +160,7 @@
   }
   $effect(() => { if (livre) { const [r, g, b] = hueRgb(livre.h), k = livre.s / 100; cor = [r, g, b].map(v => Math.round(255 - (255 - v) * k)); } });
 
-  // ---------- quadros ----------
+  // ---------- frames ----------
   const anim = $derived(rascunhos[3]);
   function novoQuadro() {
     if (anim.quadros.length >= MAX_QUADROS) return;
@@ -173,7 +172,7 @@
     anim.quadros.splice(quadro, 1);
     quadro = Math.min(quadro, anim.quadros.length - 1);
   }
-  // reordenar: arrastar a miniatura, ou Alt + setas no quadro escolhido
+  // reorder: drag the thumbnail, or Alt + arrows on the chosen frame
   let arrastando = $state(null), soltarEm = $state(null), anuncio = $state('');
   function moverQuadro(de, para) {
     const n = anim.quadros.length;
@@ -206,7 +205,7 @@
   });
   function tocar() { tq = quadro; tocando = !tocando; }
 
-  // ---------- gravar ----------
+  // ---------- save ----------
   async function salvar() {
     tocando = false;
     envio = { fase: 'sending', show: true }; msg = ''; erro = false;
@@ -275,7 +274,7 @@
   {/if}
 
   <div class="editor">
-    <!-- ferramentas -->
+    <!-- tools -->
     <div class="ferr" role="radiogroup" aria-label="Tool">
       {#each FERRAMENTAS as [f, nome, icone, k]}
         <button type="button" role="radio" aria-checked={ferramenta === f} title="{f === 'pick' ? 'Pick a color from a key' : nome} ({k})" onclick={() => (ferramenta = f)}>
@@ -285,7 +284,7 @@
       {/each}
     </div>
 
-    <!-- superfície -->
+    <!-- surface -->
     <div class="relative min-w-0">
       <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
       <svg bind:this={superficie} viewBox="0 0 {W} {H}" class="sup ferr-{ferramenta}" class:tocando role="application" tabindex="0"
@@ -298,7 +297,7 @@
           <g data-code={t.code} class="k">
             <rect x={t.px} y={t.py} width={t.pw} height={t.ph} rx="5" fill={luzTecla(c) ? `rgb(${c.join(',')})` : '#cbd5e1'}
                   stroke="#020617" stroke-width="1.2" class="cap"/>
-            <!-- rótulos no alto e no centro, setas em ícone: como no desenho das outras seções -->
+            <!-- labels at the top and center, arrows as icons: as in the other sections' drawing -->
             {#if t.code in SETAS}
               <path d={SETA} fill={legenda(c)} class="pointer-events-none" transform="translate({t.px + t.pw / 2} {t.py + 13}) rotate({SETAS[t.code]}) scale(.9)"/>
             {:else}
@@ -321,11 +320,11 @@
       {/if}
 
       {#if ehAnim && anim}
-        <!-- quadros colados ao teclado, como uma película: tocar, escolher, apagar (×), + no fim, tempo de cada um -->
+        <!-- frames attached to the keyboard, like a film strip: play, choose, delete (×), + at the end, duration of each -->
         <div class="pelicula">
           <div class="topo">
             {#if reduce}
-              <!-- sem animação no sistema: anda um quadro por clique, para ver a sequência -->
+              <!-- with system animations off: moves one frame per click, to see the sequence -->
               <button type="button" class="play" onclick={() => (quadro = (quadro + 1) % anim.quadros.length)} disabled={anim.quadros.length <= 1}>
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5v9l6.5-4.5zM11 3.5h1.8v9H11z"/></svg>Next frame
               </button>
@@ -377,7 +376,7 @@
       {/if}
     </div>
 
-    <!-- cores -->
+    <!-- colors -->
     <div class="cores">
       <span class="flex flex-col gap-1">
         <span class="text-[13px] text-slate-600">Painting with</span>

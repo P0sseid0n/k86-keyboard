@@ -1,7 +1,7 @@
-//! Botão giratório: o que cada gesto faz.
-//! As ações de fábrica (volume e mudo do Windows, play/pausa) ficam gravadas no mapa de teclas e
-//! funcionam sem o app. As ações do app gravam o código `06 80 00 n`: o teclado manda o aviso
-//! `05 80 00 n` e o app faz a ação (PROTOCOL.md §10 e §14). Elas só funcionam com o app aberto.
+//! Rotary knob: what each gesture does.
+//! The factory actions (Windows volume and mute, play/pause) are written to the key map and
+//! work without the app. The app's actions write the code `06 80 00 n`: the keyboard sends the event
+//! `05 80 00 n` and the app performs the action (PROTOCOL.md §10 and §14). They only work with the app open.
 
 use crate::audio::Audio;
 use serde::{Deserialize, Serialize};
@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-/// Índices do botão no mapa de teclas.
+/// Knob indexes in the key map.
 pub const ESQ: u8 = 96;
 pub const DIR: u8 = 97;
 pub const APERTO: u8 = 78;
@@ -18,17 +18,17 @@ pub const VOL_MENOS: [u8; 4] = [0x03, 0x00, 0xEA, 0x00];
 pub const VOL_MAIS: [u8; 4] = [0x03, 0x00, 0xE9, 0x00];
 pub const MUDO: [u8; 4] = [0x03, 0x00, 0xE2, 0x00];
 pub const PLAY: [u8; 4] = [0x03, 0x00, 0xCD, 0x00];
-/// Avisos do app: n = 0 girar à esquerda, 1 à direita, 2 apertar.
+/// App events: n = 0 turn left, 1 turn right, 2 press.
 pub fn aviso(n: u8) -> [u8; 4] { [0x06, 0x80, 0x00, n] }
 
-/// Giros que o próprio teclado faz: (nome, código à esquerda, código à direita).
-/// Rolagem: girar para a direita desce a página. Zoom: Ctrl − / Ctrl + (= na tecla do +).
+/// Turns the keyboard handles itself: (name, left code, right code).
+/// Scroll: turning right scrolls the page down. Zoom: Ctrl − / Ctrl + (= on the + key).
 pub const GIROS_KB: [(&str, [u8; 4], [u8; 4]); 3] = [
     ("windows", VOL_MENOS, VOL_MAIS),
     ("scroll", [0x01, 0x00, 0xF5, 0x01], [0x01, 0x00, 0xF5, 0xFF]),
     ("zoom", [0x00, 0x01, 0x2D, 0x00], [0x00, 0x01, 0x2E, 0x00]),
 ];
-/// Apertos que o próprio teclado faz.
+/// Presses the keyboard handles itself.
 pub const APERTOS_KB: [(&str, [u8; 4]); 4] = [
     ("windowsMute", MUDO),
     ("play", PLAY),
@@ -44,7 +44,7 @@ pub struct PerfilKnob {
     pub giro: String,
     pub aperto: String,
     pub passo: u8,
-    /// "App volume": o executável escolhido (ex.: Discord.exe)
+    /// "App volume": the chosen executable (e.g. Discord.exe)
     #[serde(default)]
     pub app: Option<String>,
 }
@@ -78,7 +78,7 @@ impl Knob {
         if let Ok(b) = serde_json::to_vec_pretty(&cfg) { let _ = std::fs::write(&self.arquivo, b); }
     }
 
-    /// O que os códigos gravados no teclado querem dizer, para o perfil `p` (1..4).
+    /// What the codes written to the keyboard mean, for profile `p` (1..4).
     pub fn ler(&self, p: u8, codigos: Option<[[u8; 4]; 3]>) -> Value {
         let cfg = self.cfg.lock().unwrap();
         let pk = &cfg.perfis[(p.clamp(1, 4) - 1) as usize];
@@ -94,7 +94,7 @@ impl Knob {
         })
     }
 
-    /// Aviso `05 80 00 n` do teclado no perfil `p`.
+    /// Event `05 80 00 n` from the keyboard on profile `p`.
     pub fn gesto(&self, audio: &Audio, p: u8, n: u8) {
         let (pk, ligadas) = {
             let c = self.cfg.lock().unwrap();
@@ -107,7 +107,7 @@ impl Knob {
         }
     }
 
-    /// Faz a ação no PC. `passo` = 0 para as ações de apertar.
+    /// Performs the action on the PC. `passo` = 0 for press actions.
     pub fn acao(&self, audio: &Audio, acao: &str, passo: i32, ligadas: Vec<String>, app: Option<String>) {
         let acao = acao.to_string();
         audio.fazer(move |c| match acao.as_str() {
@@ -125,7 +125,7 @@ impl Knob {
     }
 }
 
-/// Códigos a gravar para uma escolha. None = não muda o teclado.
+/// Codes to write for a choice. None = the keyboard does not change.
 pub fn codigos_giro(giro: &str) -> Option<[(u8, [u8; 4]); 2]> {
     if GIROS_APP.contains(&giro) { return Some([(ESQ, aviso(0)), (DIR, aviso(1))]); }
     GIROS_KB.iter().find(|g| g.0 == giro).map(|g| [(ESQ, g.1), (DIR, g.2)])

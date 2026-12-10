@@ -1,46 +1,46 @@
-// "Câmera" da troca de seção: um só teclado viaja de uma seção à outra e o resto da página
-// só aparece e some com fade, sem se mover.
-// Cada seção olha para um pedaço do desenho do K86 (Home e Lighting: o teclado inteiro; Knob: o botão;
-// Screen: a tela). Na troca, uma cópia do desenho sai do lugar dele na seção de origem e pousa no lugar
-// da seção de destino; enquanto isso, os desenhos de verdade das duas páginas ficam escondidos.
-// Na Screen e no Knob a cópia fica: por trás da página, com a tela (ou o knob) sob a peça da página e o resto
-// do teclado bem apagado. Em Keys e Macros (ainda sem desenho) ela fica no centro, apagada, com um rascunho
-// tracejado das teclas; no Backup ela pousa acesa e pequena no alto, ao lado do título (o retrato do que
-// vai ser salvo), e reage: sobe numa onda ao salvar, afunda ao restaurar, apaga e acende após um reset.
-// Ao sair, é essa mesma cópia que volta a acender e voa.
+// Section-change "camera": a single keyboard travels from one section to the other while the rest of the page
+// only fades in and out, without moving.
+// Each section looks at a piece of the K86 drawing (Home and Lighting: the whole keyboard; Knob: the knob;
+// Screen: the screen). On a change, a copy of the drawing leaves its place in the source section and lands on the
+// place in the target section; meanwhile the real drawings of both pages stay hidden.
+// On Screen and Knob the copy stays: behind the page, with the screen (or the knob) under the page's piece and the rest
+// of the keyboard very dim. On Keys and Macros (no drawing yet) it stays in the center, dimmed, with a dashed
+// sketch of the keys; on Backup it lands lit and small at the top, next to the title (the snapshot of what
+// will be saved), and reacts: rises in a wave on save, sinks on restore, goes dark and lights up after a reset.
+// When leaving, it is this same copy that lights up again and flies.
 //
-// Enquadramento = onde o desenho estaria na tela nessa seção: ponto = (x + s·u, y + s·v), com (u, v)
-// nas coordenadas do svg do desenho (as mesmas na Home e na Lighting, que usam o criarDesenho).
+// Framing = where the drawing would be on screen in that section: point = (x + s·u, y + s·v), with (u, v)
+// in the drawing's svg coordinates (the same on Home and Lighting, which use criarDesenho).
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-// Troca de seção: 420 ms com entrada e saída suaves (280 ms ficou rápido demais para acompanhar o teclado).
-// O mergulho no editor da Screen é raro e tem significado: mais longo ainda.
+// Section change: 420 ms with smooth ease in and out (280 ms was too fast to follow the keyboard).
+// Diving into the Screen editor is rare and meaningful: even longer.
 const DUR = 420, CURVA = 'cubic-bezier(.45,0,.15,1)';
 const DUR_MERGULHO = 560, CURVA_MERGULHO = 'cubic-bezier(.45,0,.15,1)';
-const APAGADO = .02; // o teclado em volta da tela (Screen), do knob (Knob), e inteiro em Keys e Macros
-const RASCUNHO = .14; // o tracejado das teclas em Keys e Macros
-const FICA = ['tela', 'knob', 'teclas', 'macros', 'backup']; // seções em que o teclado fica por trás da página
+const APAGADO = .02; // the keyboard around the screen (Screen), the knob (Knob), and all of it on Keys and Macros
+const RASCUNHO = .14; // the dashed keys on Keys and Macros
+const FICA = ['tela', 'knob', 'teclas', 'macros', 'backup']; // sections where the keyboard stays behind the page
 const TODO_APAGADO = ['teclas', 'macros'];
-// opacidade de cada parte da cópia numa seção: 'tela', 'knob', 'resto', mais
-// 'moldura' (a borda preta da tela, dentro do grupo 'tela'), pela metade na Screen, e
-// 'rascunho' (o tracejado por cima), só em Keys e Macros
+// opacity of each part of the copy in a section: 'tela', 'knob', 'resto', plus
+// 'moldura' (the screen's black frame, inside the 'tela' group), at half on Screen, and
+// 'rascunho' (the dashed sketch on top), only on Keys and Macros
 function nivel(sec, parte) {
   if (parte === 'moldura') return sec === 'tela' ? .5 : 1;
   if (parte === 'rascunho') return sec === 'teclas' || sec === 'macros' ? RASCUNHO : 0;
   if (TODO_APAGADO.includes(sec)) return APAGADO;
-  // Screen e Knob: só a peça da seção acesa; nas outras (Home, Lighting, Backup) o teclado todo aceso
+  // Screen and Knob: only the section's piece lit; on the others (Home, Lighting, Backup) the whole keyboard lit
   return (sec === 'tela' || sec === 'knob') && parte !== sec ? APAGADO : 1;
 }
 
-// enquadramento de um svg do desenho já na tela
+// framing of a drawing svg already on screen
 function doSvg(svg) {
   const m = svg?.getScreenCTM?.();
   if (!m || !svg.getBoundingClientRect().width) return null;
   return { s: m.a, x: m.e, y: m.f, el: svg, svg };
 }
 
-// um pedaço do desenho (coordenadas do svg) posto sobre um ponto da tela, com a largura dada;
-// com a altura também, cobre a caixa inteira (o pedaço pode ter outra proporção)
+// a piece of the drawing (svg coordinates) placed over a point on screen, with the given width;
+// with the height too, it covers the whole box (the piece may have another aspect ratio)
 function sobre(reg, alvo, largura, el, altura = 0) {
   const s = Math.max(largura / reg.w, altura / (reg.h || 1));
   return { s, x: alvo.x - s * reg.cx, y: alvo.y - s * reg.cy, el };
@@ -48,7 +48,7 @@ function sobre(reg, alvo, largura, el, altura = 0) {
 
 function regioes(ref) {
   const vb = ref.viewBox.baseVal;
-  const corpo = ref.querySelector('.knob-press > g > circle'); // corpo do knob (a saia é o 1º círculo)
+  const corpo = ref.querySelector('.knob-press > g > circle'); // knob body (the skirt is the 1st circle)
   const t = ref.querySelector('#screenLink image')?.getBBox();
   const r = n => +corpo.getAttribute(n);
   return {
@@ -58,13 +58,13 @@ function regioes(ref) {
   };
 }
 
-// enquadramentos sem peça na página: ponto do desenho (fração do viewBox) no centro da página, com zoom
-// relativo ao tamanho do desenho na Home. Keys e Macros são lugares onde o teclado pousa; Knob, Screen e
-// Backup só caem aqui sem a peça (desconectado, editor aberto), e aí o teclado vai até lá e some.
+// framings without a piece on the page: drawing point (fraction of the viewBox) at the page center, with zoom
+// relative to the drawing's size on Home. Keys and Macros are places where the keyboard lands; Knob, Screen and
+// Backup only fall here without the piece (disconnected, editor open), and then the keyboard goes there and disappears.
 const IMAGINARIO = {
-  teclas: { u: .5, v: .5, z: .8 },  // no centro, um pouco menor
-  macros: { u: .5, v: .5, z: .8 },  // no mesmo lugar: entre Keys e Macros o teclado não anda
-  backup: { u: .5, v: .5, z: .55 }, // a câmera se afasta (só sem o lugar do retrato)
+  teclas: { u: .5, v: .5, z: .8 },  // in the center, a little smaller
+  macros: { u: .5, v: .5, z: .8 },  // same place: between Keys and Macros the keyboard does not move
+  backup: { u: .5, v: .5, z: .55 }, // the camera pulls back (only without the snapshot's place)
   knob: { z: 3 },
   tela: { z: 2.5 },
 };
@@ -87,7 +87,7 @@ function enquadrar(sec, pg, { P, R, base }) {
     if (!R.knob) return null;
     const art = pg.querySelector('.knob-art');
     const a = art?.getBoundingClientRect();
-    // no svg da seção Knob (viewBox 12 12 156 156) o corpo tem raio 50, centro em (90, 88)
+    // in the Knob section's svg (viewBox 12 12 156 156) the body has radius 50, center at (90, 88)
     if (a?.width) {
       const k = a.width / 156;
       return sobre(R.knob, { x: a.left + 78 * k, y: a.top + 76 * k }, 100 * k, art);
@@ -96,8 +96,8 @@ function enquadrar(sec, pg, { P, R, base }) {
   }
   if (sec === 'tela') {
     if (!R.tela) return null;
-    // editor aberto: a tela do desenho fica sob o contorno de 240 × 135 da prévia (a mesma conta do
-    // geometria() da Tela.svelte: 74% do palco, centrado). Sem esconder nada: a prévia vai por cima.
+    // editor open: the drawing's screen sits under the 240 × 135 outline of the preview (the same math as
+    // geometria() in Tela.svelte: 74% of the stage, centered). Nothing is hidden: the preview goes on top.
     const palco = pg.querySelector('.palco')?.getBoundingClientRect();
     if (palco?.width) {
       const k = Math.min(palco.width * .74 / 240, palco.height * .74 / 135);
@@ -105,12 +105,12 @@ function enquadrar(sec, pg, { P, R, base }) {
     }
     const th = pg.querySelector('.thumb.principal') ?? pg.querySelector('.lugares .thumb');
     const a = th?.getBoundingClientRect();
-    // a tela do desenho tem a proporção da miniatura (240 × 135); cobrir garante o encaixe mesmo se arredondar
+    // the drawing's screen has the thumbnail's aspect ratio (240 × 135); covering ensures the fit even with rounding
     if (a?.width) return sobre(R.tela, { x: a.left + a.width / 2, y: a.top + a.height / 2 }, a.width, th, a.height);
     return imaginario(R.tela.cx, R.tela.cy, IMAGINARIO.tela.z);
   }
   if (sec === 'backup') {
-    // o lugar do retrato, ao lado do título: o teclado inteiro cabe nele, centrado
+    // the snapshot's place, next to the title: the whole keyboard fits in it, centered
     const lugar = pg.querySelector('.kb-backup');
     const a = lugar?.getBoundingClientRect();
     if (a?.width) {
@@ -124,12 +124,12 @@ function enquadrar(sec, pg, { P, R, base }) {
   return i ? imaginario(R.vb.x + i.u * R.vb.width, R.vb.y + i.v * R.vb.height, i.z, true) : null;
 }
 
-// posição da cópia (svg de vb.width × vb.height px, origem no canto) dentro de uma caixa da tela
+// position of the copy (svg of vb.width × vb.height px, origin at the corner) inside a box on screen
 const pos = (F, vb, caixa, sx = 0, sy = 0) =>
   `translate(${F.x - caixa.left + sx + F.s * vb.x}px, ${F.y - caixa.top + sy + F.s * vb.y}px) scale(${F.s})`;
 
-// cópia do desenho, sem foco nem ids repetidos, em três grupos para apagar cada um: a tela, o knob e o resto;
-// por cima, o rascunho: as mesmas formas só em contorno tracejado (estilo .rascunho no app.css)
+// copy of the drawing, without focus or repeated ids, in three groups so each can be dimmed: the screen, the knob and the rest;
+// on top, the sketch: the same shapes as dashed outlines only (.rascunho style in app.css)
 function copiar(fonte) {
   const vb = fonte.viewBox.baseVal;
   const copia = fonte.cloneNode(true);
@@ -144,7 +144,7 @@ function copiar(fonte) {
   const scr = copia.querySelector('#screenLink');
   scr?.removeAttribute('id');
   const de = {
-    tela: [copia.querySelector('.tela-k')].filter(Boolean), // a tela com a moldura
+    tela: [copia.querySelector('.tela-k')].filter(Boolean), // the screen with its frame
     knob: [copia.querySelector('.knob-escala'), copia.querySelector('.knob-press')?.parentElement].filter(Boolean),
   };
   const g = () => document.createElementNS('http://www.w3.org/2000/svg', 'g');
@@ -167,23 +167,23 @@ function copiar(fonte) {
 
 let voo = null, fundo = null, ondaPendente = false;
 
-// a cópia que ficou por trás da página sai dela (para voar ou sumir)
+// the copy that stayed behind the page leaves it (to fly or disappear)
 function tomarFundo() {
   const f = fundo; fundo = null;
   if (!f) return null;
   f.obs.disconnect();
   f.caixa.remove();
   pararOnda(f);
-  if (f.img && f.href) f.img.setAttribute('href', f.href); // a tela volta a mostrar o GIF de sempre
-  if (f.partes.moldura) f.partes.moldura.style.transition = ''; // transição de CSS passaria por cima do voo
+  if (f.img && f.href) f.img.setAttribute('href', f.href); // the screen shows the usual GIF again
+  if (f.partes.moldura) f.partes.moldura.style.transition = ''; // a CSS transition would override the flight
   return f;
 }
 
-// Screen trocou de vista (galeria ↔ editor): a câmera mergulha na tela do teclado até o contorno da prévia,
-// ou sai dela de volta à miniatura principal. Chame logo depois do tick() que montou a vista nova.
-// imagem: o que a tela do desenho mostra no caminho (a do item aberto, ou a da miniatura principal na volta).
-// No caminho o teclado passa por cima da página e a peça de destino (a prévia ou a miniatura) fica escondida
-// até ele chegar: um só objeto se move, sem a imagem aparecer duas vezes.
+// Screen changed view (gallery ↔ editor): the camera dives into the keyboard's screen up to the preview outline,
+// or comes back out of it to the main thumbnail. Call right after the tick() that mounted the new view.
+// imagem: what the drawing's screen shows on the way (the open item's, or the main thumbnail's on the way back).
+// On the way the keyboard passes over the page and the target piece (the preview or the thumbnail) stays hidden
+// until it arrives: a single object moves, without the image appearing twice.
 export function reenquadrar(imagem) {
   const f = fundo;
   if (f?.sec !== 'tela') return;
@@ -199,10 +199,10 @@ export function reenquadrar(imagem) {
   });
 }
 
-// ondas do retrato do Backup, tecla a tecla da esquerda para a direita:
-// 'sobe' (salvou), 'afunda' (restaurou) e 'apaga' (o teclado avisou um reset de fábrica).
-// Os deslocamentos são em unidades do desenho: no retrato (~40% do tamanho) 8 viram uns 3 px.
-// Se a cópia ainda estiver voando para o Backup, a onda roda quando ela pousar.
+// waves of the Backup snapshot, key by key from left to right:
+// 'sobe' (saved), 'afunda' (restored) and 'apaga' (the keyboard reported a factory reset).
+// Offsets are in drawing units: in the snapshot (~40% of the size) 8 becomes about 3 px.
+// If the copy is still flying to Backup, the wave runs when it lands.
 const ONDAS = {
   sobe: { quadros: [{ transform: 'none' }, { transform: 'translateY(-8px) scale(1.05)', offset: .35 }, { transform: 'none' }], dur: 420 },
   afunda: { quadros: [{ transform: 'none' }, { transform: 'translateY(5px) scale(.94)', offset: .3 }, { transform: 'none' }], dur: 360 },
@@ -228,7 +228,7 @@ function pararOnda(f) {
   f.onda = null;
 }
 
-// a cópia pousa e fica por trás da página, rolando com ela
+// the copy lands and stays behind the page, scrolling with it
 function assentar({ copia, partes, vb }, sec, pg, main, ref) {
   const caixa = document.createElement('div');
   Object.assign(caixa.style, { position: 'absolute', left: 0, top: 0, width: '100%', overflow: 'hidden', zIndex: -1, pointerEvents: 'none' });
@@ -239,15 +239,15 @@ function assentar({ copia, partes, vb }, sec, pg, main, ref) {
   for (const [p, el] of Object.entries(partes)) el.style.opacity = nivel(sec, p);
   copia.style.transition = 'opacity .2s';
   if (partes.moldura) partes.moldura.style.transition = 'opacity .4s';
-  // animar: a página trocou de vista (galeria ↔ editor da Screen) e a câmera vai até o lugar novo
+  // animate: the page changed view (gallery ↔ Screen editor) and the camera goes to the new place
   const ajustar = (animar = false) => {
     caixa.style.height = `${pg.scrollHeight}px`;
     let F = null;
     try { F = enquadrar(sec, pg, contexto(main, ref)); } catch {}
-    // sem a peça da página (galeria vazia, arquivo que não abriu, teclado desconectado) o teclado some
+    // without the page's piece (empty gallery, file that did not open, keyboard disconnected) the keyboard disappears
     if (!F || F.imaginario) { copia.style.opacity = 0; return; }
     copia.style.opacity = '';
-    // no editor (a prévia sobre a tela do desenho) a moldura fica preta inteira; na galeria, pela metade
+    // in the editor (the preview over the drawing's screen) the frame is fully black; in the gallery, at half
     if (partes.moldura) partes.moldura.style.opacity = sec === 'tela' && pg.querySelector('.palco') ? 1 : nivel(sec, 'moldura');
     const antes = copia.style.transform, agora = pos(F, vb, pg.getBoundingClientRect(), pg.scrollLeft, pg.scrollTop);
     copia.style.transform = agora;
@@ -262,8 +262,8 @@ function assentar({ copia, partes, vb }, sec, pg, main, ref) {
   if (sec === 'backup' && ondaPendente) onda(fundo, ondaPendente);
 }
 
-// Caminho da cópia de A a B, em amostras: o centro do teclado anda num arco suave (para cima, 15% da
-// distância) e o zoom é geométrico (cada passo multiplica a escala pelo mesmo tanto, como uma câmera).
+// Path of the copy from A to B, in samples: the keyboard center moves along a smooth arc (upward, 15% of the
+// distance) and the zoom is geometric (each step multiplies the scale by the same amount, like a camera).
 function caminho(A, B, vb, n = 10) {
   const u = vb.x + vb.width / 2, v = vb.y + vb.height / 2;
   const ca = { x: A.x + A.s * u, y: A.y + A.s * v }, cb = { x: B.x + B.s * u, y: B.y + B.s * v };
@@ -279,12 +279,12 @@ function caminho(A, B, vb, n = 10) {
   });
 }
 
-// voo interrompido por outra troca: a cópia fica onde estava e o próximo voo parte dali
+// flight interrupted by another change: the copy stays where it was and the next flight starts from there
 let meioVoo = null;
 const opac = el => +getComputedStyle(el).opacity;
 
-// encerra o voo em andamento. Os desenhos de verdade voltam e as páginas ficam no estado das classes;
-// a cópia, se ainda estiver no ar, fica parada na pose atual para o próximo voo (pousar → voar).
+// ends the flight in progress. The real drawings come back and the pages stay in the state of their classes;
+// the copy, if still in the air, stops at its current pose for the next flight (pousar → voar).
 export function pousar() {
   if (!voo) return;
   const v = voo; voo = null;
@@ -305,8 +305,8 @@ export function pousar() {
   v.els.forEach(el => (el.style.transition = ''));
 }
 
-// tenta voar de uma seção à outra; devolve false para a troca usar o deslize de sempre.
-// Chame com `esconde` ainda visível e `mostra` já sem as classes out-* (e com transition: none).
+// tries to fly from one section to another; returns false so the change uses the usual slide.
+// Call with `esconde` still visible and `mostra` already without the out-* classes (and with transition: none).
 export function voar({ de, para, esconde, mostra, ref, main }) {
   const ficou = tomarFundo(), meio = meioVoo;
   meioVoo = null;
@@ -317,7 +317,7 @@ export function voar({ de, para, esconde, mostra, ref, main }) {
   try { ctx = contexto(main, ref); } catch { return desistir(); }
   const { P } = ctx;
   const A0 = enquadrar(de, esconde, ctx), B = enquadrar(para, mostra, ctx);
-  // interrompido: parte da pose em que a cópia parou (o transform dela é relativo à caixa do main)
+  // interrupted: start from the pose where the copy stopped (its transform is relative to the main box)
   let A = A0;
   if (meio) {
     const m = new DOMMatrix(meio.transform), vb = meio.peca.vb;
@@ -328,8 +328,8 @@ export function voar({ de, para, esconde, mostra, ref, main }) {
   const opc = { duration: DUR, easing: CURVA };
   const anims = [], els = [esconde, mostra], escondidos = [];
 
-  // páginas: só fade, paradas no lugar (o transform: none segura o out-* que a que sai acabou de ganhar).
-  // Interrompido: cada página parte da opacidade em que estava.
+  // pages: fade only, standing still (transform: none holds the out-* the leaving page just got).
+  // Interrupted: each page starts from the opacity it had.
   const de0 = el => meio?.paginas.get(el);
   if (esconde !== mostra) {
     esconde.style.transition = 'none';
@@ -345,15 +345,15 @@ export function voar({ de, para, esconde, mostra, ref, main }) {
     ? [{ opacity: m0, offset: 0 }, { opacity: 1, offset: 1 }]
     : [{ opacity: 0, offset: 0 }, { opacity: 0, offset: .35 }, { opacity: 1, offset: 1 }];
   anims.push(mostra.animate(fade.map(k => ({ ...k, transform: 'none' })), opc));
-  // a página que ainda sumia no voo interrompido termina de sumir, rápido
+  // the page that was still fading out in the interrupted flight finishes fading, quickly
   for (const [el, o] of meio?.paginas ?? []) {
     if (el === esconde || el === mostra || o < .02) continue;
     el.style.transition = 'none'; els.push(el);
     anims.push(el.animate([{ transform: 'none', opacity: o }, { transform: 'none', opacity: 0 }], { duration: 150, easing: 'linear' }));
   }
 
-  // o teclado: a cópia que estava no ar, a que estava atrás da página, ou uma nova do desenho da origem
-  // (ou do destino, ou da Home). Fica por baixo das páginas: o que é da página passa por cima dele.
+  // the keyboard: the copy that was in the air, the one behind the page, or a new one from the source drawing
+  // (or the target's, or Home's). It stays below the pages: what belongs to the page goes over it.
   let peca = null;
   if (meio || !(A.imaginario && B.imaginario)) {
     peca = meio?.peca ?? ficou ?? copiar(A.svg ?? B.svg ?? ref);
@@ -361,7 +361,7 @@ export function voar({ de, para, esconde, mostra, ref, main }) {
     const { copia, partes, vb } = peca;
     Object.assign(copia.style, { transition: '', zIndex: '' });
     main.insertBefore(copia, main.querySelector('.page'));
-    // o desenho real de cada lado fica escondido enquanto a cópia ocupa o lugar dele
+    // the real drawing on each side stays hidden while the copy takes its place
     for (const el of [A.el, B.el]) if (el) { el.style.visibility = 'hidden'; escondidos.push(el); }
     const o0 = meio ? meio.opacidade : A.imaginario ? 0 : 1, o1 = B.imaginario ? 0 : 1;
     const op = t => A.imaginario ? Math.min(1, t / .6)
@@ -371,10 +371,10 @@ export function voar({ de, para, esconde, mostra, ref, main }) {
     anims.push(copia.animate(caminho(A, B, vb).map(({ t, F }) => ({ offset: t, transform: pos(F, vb, P), opacity: op(t) })),
       { ...opc, fill: 'forwards' }));
     for (const [p, el] of Object.entries(partes)) {
-      // sem peça na página (A ou B imaginário) a cópia vai e vem acesa, como na Home
+      // without a piece on the page (imaginary A or B) the copy comes and goes lit, as on Home
       const r0 = meio ? meio.partes[p] : nivel(ficou?.sec ?? (A.imaginario ? 'inicio' : de), p);
       const r1 = nivel(B.imaginario ? 'inicio' : para, p);
-      el.style.opacity = r1; // sem animação (Screen ↔ Knob: o resto fica apagado), já fica no valor certo
+      el.style.opacity = r1; // no animation (Screen ↔ Knob: the rest stays dim), it is already at the right value
       if (Math.abs(r0 - r1) > .001) anims.push(el.animate([{ opacity: r0 }, { opacity: r1 }], { ...opc, fill: 'forwards' }));
     }
   } else ficou?.copia.remove();
@@ -384,17 +384,17 @@ export function voar({ de, para, esconde, mostra, ref, main }) {
   voo = este;
   Promise.all(anims.map(a => a.finished)).then(() => {
     if (voo !== este) return;
-    // pousou: o desenho de verdade volta por baixo e a cópia se desfaz num fade curto
-    // (na Lighting as cores ao vivo podem diferir um pouco da Home)
+    // landed: the real drawing comes back underneath and the copy dissolves with a short fade
+    // (on Lighting the live colors may differ a little from Home)
     escondidos.forEach(el => (el.style.visibility = ''));
     els.forEach(el => (el.style.transition = ''));
     if (copia && FICA.includes(para) && !B.imaginario) {
-      assentar(peca, para, mostra, main, ref); // já põe transform e opacidade nela; as animações podem sair
+      assentar(peca, para, mostra, main, ref); // already sets transform and opacity on it; the animations can go
       anims.forEach(a => a.cancel());
       voo = null;
       return;
     }
-    anims.forEach(a => a.effect.target !== copia && a.cancel()); // a da cópia segura a pose final (fill)
+    anims.forEach(a => a.effect.target !== copia && a.cancel()); // the copy's holds the final pose (fill)
     if (copia && !B.imaginario) {
       const saida = copia.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: 'linear', fill: 'forwards' });
       este.anims = [saida, ...anims.filter(a => a.effect.target === copia)]; este.escondidos = []; este.els = [];

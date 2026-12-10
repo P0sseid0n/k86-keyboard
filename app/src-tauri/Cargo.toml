@@ -1,7 +1,10 @@
 [package]
 name = "k86"
-version = "0.1.0"
-description = "App do teclado Attack Shark K86"
+version = "1.0.0"
+description = "Unofficial app for the Attack Shark K86 keyboard"
+authors = ["P0sseid0n"]
+license = "MIT"
+repository = "https://github.com/P0sseid0n/k86-keyboard"
 edition = "2021"
 
 [lib]
@@ -24,15 +27,18 @@ windows-sys = { version = "0.59", features = [
   "Win32_Storage_FileSystem",
   "Win32_System_IO",
   "Win32_UI_Input_KeyboardAndMouse",
-  # modo bloqueio: gancho de teclado (bloqueio.rs)
+  # key lock mode: keyboard hook (bloqueio.rs)
   "Win32_UI_WindowsAndMessaging",
   "Win32_System_LibraryLoader",
   "Win32_System_Threading",
-  # iniciar com o Windows (inicio.rs)
+  # start with Windows (inicio.rs)
   "Win32_System_Registry",
+  # update notice (atualizacao.rs)
+  "Win32_Networking_WinInet",
+  "Win32_UI_Shell",
 ] }
 
-# Core Audio (COM) para o botão giratório; mesma versão que o Tauri já usa
+# Core Audio (COM) for the knob; same version Tauri already uses
 windows = { version = "0.62", features = [
   "Win32_Foundation",
   "Win32_Media_Audio",

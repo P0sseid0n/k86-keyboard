@@ -1,21 +1,21 @@
-// Imagens para a tela 240×135 do K86 (PROTOCOL.md §12): decodificar, enquadrar, codificar em RGB565.
+// Images for the K86's 240×135 screen (PROTOCOL.md §12): decode, frame, encode as RGB565.
 
 export const W = 240, H = 135;
 export const MAX_QUADROS = 122;
 
-// O teclado gasta um tempo fixo para tirar cada quadro da memória e desenhar, que se soma ao atraso mandado.
-// Medido em 2026-12-03 com o Pato (104 quadros, tela cheia): atraso 20 → ~91 ms por quadro; 100 → ~168 ms.
-// Para área menor (fundo preto não é enviado), supõe-se proporcional à área: ainda não medido.
+// The keyboard spends a fixed time taking each frame out of memory and drawing it, which adds to the delay sent.
+// Measured on 2026-12-03 with a 104-frame full-screen GIF: delay 20 → ~91 ms per frame; 100 → ~168 ms.
+// For a smaller area (the black background is not sent), it is assumed proportional to the area: not measured yet.
 export const SOBRECARGA_MS = 70;
 export const sobrecarga = (area = W * H) => (SOBRECARGA_MS * area) / (W * H);
-/** Tempo real de cada quadro no teclado, em ms. */
+/** Real time of each frame on the keyboard, in ms. */
 export const tempoQuadro = (atraso, area) => atraso + sobrecarga(area);
-/** Atraso a mandar para o quadro durar `ms` no teclado. */
+/** Delay to send so the frame lasts `ms` on the keyboard. */
 export const atrasoPara = (ms, area) => Math.max(10, Math.min(255, Math.round(ms - sobrecarga(area))));
 
 const MIME = { gif: 'image/gif', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', bmp: 'image/bmp' };
 
-/** Todos os quadros como ImageBitmap, com a duração de cada um em ms. */
+/** All frames as ImageBitmap, with each one's duration in ms. */
 export async function decodificar(bytes, ext) {
   const type = MIME[ext] ?? 'image/png';
   if ('ImageDecoder' in window) {
@@ -41,14 +41,14 @@ export function ajustePadrao(n, duracoes = []) {
   return { modo: 'fill', zoom: 1, x: 0, y: 0, giro: 0, ini: 0, fim: Math.min(n, MAX_QUADROS) - 1, atraso: atrasoPara(d) };
 }
 
-/** Escala da imagem na tela de 240×135, antes do zoom. */
+/** Image scale on the 240×135 screen, before zoom. */
 export function escalaBase(bmp, a) {
   const deitada = a.giro % 180 !== 0;
   const w = deitada ? bmp.height : bmp.width, h = deitada ? bmp.width : bmp.height;
   return a.modo === 'fit' ? Math.min(W / w, H / h) : Math.max(W / w, H / h);
 }
 
-/** Desenha a imagem ajustada num retângulo (ox, oy) de largura 240·k. */
+/** Draws the adjusted image in a rectangle (ox, oy) of width 240·k. */
 export function desenhar(ctx, bmp, a, k = 1, ox = 0, oy = 0) {
   const s = escalaBase(bmp, a) * a.zoom * k;
   ctx.save();
@@ -58,7 +58,7 @@ export function desenhar(ctx, bmp, a, k = 1, ox = 0, oy = 0) {
   ctx.restore();
 }
 
-/** O quadro como o teclado vai mostrar: 240×135, fundo preto. */
+/** The frame as the keyboard will show it: 240×135, black background. */
 export function quadroFinal(bmp, a, cv = new OffscreenCanvas(W, H)) {
   const ctx = cv.getContext('2d', { willReadFrequently: true });
   ctx.imageSmoothingQuality = 'high';
@@ -79,7 +79,7 @@ function rgb565(d, i) {
   return ((d[i] >> 3) << 11) | ((d[i + 1] >> 2) << 5) | (d[i + 2] >> 3);
 }
 
-/** Retângulo que cobre todos os pixels não pretos dos quadros. */
+/** Rectangle covering every non-black pixel of the frames. */
 function retangulo(px) {
   let l = W, t = H, r = 0, b = 0;
   for (const d of px) {
@@ -87,10 +87,10 @@ function retangulo(px) {
       if (rgb565(d, (y * W + x) * 4)) { if (x < l) l = x; if (x >= r) r = x + 1; if (y < t) t = y; if (y >= b) b = y + 1; }
     }
   }
-  return r === 0 ? [0, 0, 1, 1] : [l, t, r, b]; // tudo preto: um pixel basta
+  return r === 0 ? [0, 0, 1, 1] : [l, t, r, b]; // all black: one pixel is enough
 }
 
-/** Área (px) que o envio vai ocupar com este ajuste: define o tempo real de cada quadro. */
+/** Area (px) the send will take with this adjustment: sets the real time of each frame. */
 export function areaEnvio(quadros, a) {
   const px = quadros.slice(a.ini, a.fim + 1).map(b => quadroFinal(b, a).getContext('2d').getImageData(0, 0, W, H).data);
   const [l, t, r, b] = retangulo(px);
@@ -98,8 +98,8 @@ export function areaEnvio(quadros, a) {
 }
 
 /**
- * Quadros escolhidos em RGB565 (byte alto primeiro), coluna por coluna, só do retângulo com conteúdo:
- * o resto da tela fica preto, como o app oficial faz. Devolve o corpo para `tela_enviar`.
+ * Chosen frames as RGB565 (high byte first), column by column, only the rectangle with content:
+ * the rest of the screen stays black, as the official app does. Returns the body for `tela_enviar`.
  */
 export function codificar(lugar, quadros, a) {
   const usados = lugar === 0 ? quadros.slice(a.ini, a.fim + 1) : [quadros[a.ini] ?? quadros[0]];
@@ -120,7 +120,7 @@ export function codificar(lugar, quadros, a) {
   return { corpo, quadros: px.length, rect: [l, t, r, b] };
 }
 
-/** Segundos, pelo ritmo seguro medido (GIF de 104 quadros cheios ≈ 92 s). */
+/** Seconds, at the measured safe pace (104-frame full-screen GIF ≈ 92 s). */
 export function estimar(n, area = W * H) {
   const pacotes = Math.ceil((area * 2) / 56);
   return 1 + n * (pacotes * 0.0005) + Math.max(0, n - 1) * 0.3;

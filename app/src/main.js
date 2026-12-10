@@ -7,9 +7,9 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import App from './App.svelte';
 import Bandeja from './lib/Bandeja.svelte';
 
-// sem o menu do navegador (Voltar, Atualizar, Inspecionar) no clique direito
+// no browser menu (Back, Reload, Inspect) on right click
 addEventListener('contextmenu', e => e.preventDefault());
 
-// a mesma página serve a janela principal e a janelinha do ícone da bandeja
+// the same page serves the main window and the tray icon's small window
 const raiz = getCurrentWindow().label === 'bandeja' ? Bandeja : App;
 mount(raiz, { target: document.getElementById('raiz') });

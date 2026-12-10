@@ -11,7 +11,7 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const off = $derived(S.conn === 'off');
 
-  // kb = o próprio teclado faz (código gravado nele) e funciona sem o app
+  // kb = the keyboard itself does it (code written to it) and it works without the app
   const GIRO = {
     windows: { label: 'Windows volume', kb: true, grupo: 'Sound' },
     linked: { label: 'Linked outputs volume', grupo: 'Sound' },
@@ -42,7 +42,7 @@
 
   const ligadas = $derived(A.saidas.filter(s => K.ligadas.includes(s.id)));
 
-  // "Chosen app volume": os apps com som agora, mais o escolhido se ele não estiver tocando
+  // "Chosen app volume": the apps with sound now, plus the chosen one if it is not playing
   const appEscolhido = $derived(A.apps.find(a => mesmoApp(a.exe, K.app)));
   const opApps = $derived([
     ...A.apps.map(a => [a.exe, { label: a.nome }]),
@@ -50,16 +50,16 @@
   ]);
   async function escolherGiro(v) {
     await mudarKnob('giro', v);
-    // sem app escolhido ainda: o que está em foco, se tocar som, ou o primeiro da lista
+    // no app chosen yet: the focused one, if it plays sound, or the first in the list
     if (K.giro === 'app' && !K.app && A.apps.length) escolherApp((A.apps.find(a => a.nome === A.foco?.nome) ?? A.apps[0]).exe);
   }
 
-  // retrato: o que o giro controla agora
+  // snapshot: what the turn controls now
   const alvo = $derived(alvoKnob());
-  // ícone do que o giro controla: o alto-falante acompanha o volume e é cortado no mudo
+  // icon of what the turn controls: the speaker follows the volume and is crossed out when muted
   const iconeAlvo = $derived({ scroll: 'rolar', zoom: 'zoom', other: 'tecla' }[K.giro] ?? 'som');
 
-  // escala de 270°, de 7h30 a 4h30; as pontas são mais longas
+  // 270° scale, from 7:30 to 4:30; the ends are longer
   const MARCAS = Array.from({ length: 25 }, (_, i) => {
     const a = (-225 + i * 270 / 24) * Math.PI / 180, ponta = i === 0 || i === 24;
     const r1 = ponta ? 60 : 62, r2 = ponta ? 72 : 69, c = Math.cos(a), s = Math.sin(a);
@@ -71,12 +71,12 @@
   });
   const acesas = $derived(alvo.vol ? Math.round(alvo.vol / 100 * 24) : -1);
 
-  // ---------- o gesto aconteceu ----------
-  // o botão gira sem fim: o desenho só acompanha cada giro; o volume aparece na escala de fora
+  // ---------- the gesture happened ----------
+  // the knob turns endlessly: the drawing only follows each turn; the volume shows on the outer scale
   let rot = $state(0), ultimoGiro = 0, volAntes = null;
   const giro = criarGiro(g => (rot = g));
-  // no "Windows volume" o teclado manda as teclas de volume, que só chegam com a janela em foco;
-  // sem aviso do giro, o desenho gira pela mudança do volume
+  // on "Windows volume" the keyboard sends the volume keys, which only arrive with the window focused;
+  // without a turn event, the drawing turns from the volume change
   $effect(() => {
     const v = alvo.vol;
     if (v !== null && volAntes !== null && v !== volAntes && Date.now() - ultimoGiro > 400 && !reduce) giro.somar(v > volAntes ? 15 : -15);
@@ -100,7 +100,7 @@
     if (g === 'press') { if (!reduce) { apertado = true; setTimeout(() => (apertado = false), 140); } piscar('aperto', ['kP']); }
   }
 
-  // roda do mouse sobre o desenho: faz o mesmo que girar o botão (só nas ações de volume)
+  // mouse wheel over the drawing: does the same as turning the knob (volume actions only)
   function roda(e) {
     if (off || !giroVolume) return;
     e.preventDefault();
@@ -116,9 +116,9 @@
       if (ev.t === 'knob') gesto(['left', 'right', 'press'][ev.n] ?? '');
       if (ev.t === 'estado' && (ev.boot || ev.mapas)) lerKnob();
     });
-    // com o mapa de fábrica, o botão manda as teclas de volume do PC (só chegam com a janela em foco)
+    // with the factory map, the knob sends the PC volume keys (they only arrive with the window focused)
     const tecla = e => {
-      // o próprio app manda teclas de volume para o Windows mostrar o aviso: o gesto já foi animado
+      // the app itself sends volume keys so Windows shows its flyout: the gesture was already animated
       if (Date.now() - ultimoGesto < 400) return;
       if (e.key === 'AudioVolumeUp') gesto('right');
       if (e.key === 'AudioVolumeDown') gesto('left');
@@ -136,7 +136,7 @@
 
 {#if !off}
 <div class="mx-auto flex w-full max-w-[720px] flex-col gap-6" transition:abrir>
-  <!-- Retrato: o botão e o que ele controla agora -->
+  <!-- Snapshot: the knob and what it controls now -->
   <section class="flex items-center justify-center gap-6" aria-label="Knob now">
     <div class="knob-btn" class:gira={giroVolume} onwheel={roda} title={giroVolume ? 'Turn the mouse wheel here to turn the knob' : undefined}>
       <svg class="knob-art" viewBox="12 12 156 156" width="156" height="156" aria-hidden="true">
@@ -144,11 +144,11 @@
           {#each MARCAS as [x1, y1, x2, y2], i}<line {x1} {y1} {x2} {y2} class:lit={i <= acesas}/>{/each}
         </g>
         <g class="press" class:down={apertado}>
-          <!-- saia: a borda de baixo do acabamento Leve -->
+          <!-- skirt: the bottom edge of the Light finish -->
           <circle cx="90" cy="91" r="50" fill="#cbd5e1" stroke="#020617" stroke-width="1.6"/>
           <g class="body" style="transform: rotate({rot}deg)">
             <circle cx="90" cy="88" r="50" fill="#e2e8f0" stroke="#020617" stroke-width="1.6"/>
-            <!-- serrilhado da borda: o botão gira sem fim, então não há traço apontando um valor -->
+            <!-- knurled edge: the knob turns endlessly, so there is no mark pointing at a value -->
             <g stroke="#94a3b8" stroke-width="1.4" stroke-linecap="round">
               {#each SERRILHA as [x1, y1, x2, y2]}<line {x1} {y1} {x2} {y2}/>{/each}
             </g>
@@ -171,7 +171,7 @@
     </div>
   </section>
 
-  <!-- Gestos -->
+  <!-- Gestures -->
   <section class="flex min-w-0 flex-col gap-6" aria-label="Knob settings">
     <div class="reveal" class:on={K.falhou && !K.lendo}><div>
       <div class="flex items-center justify-between gap-4 rounded-lg border border-slate-300 bg-white px-4 py-3" role="status">
@@ -192,7 +192,7 @@
           <div class="flex items-center gap-3">
             <Pick id="pGiro" opcoes={opGiro} valor={K.giro} rotuloId="lGiro" dicaId="hGiro" desligado={!K.ok}
                   aoEscolher={escolherGiro} />
-            <!-- o passo só vale quando o app muda o volume; no volume do Windows quem decide é o Windows -->
+            <!-- the step only applies when the app changes the volume; for Windows volume, Windows decides -->
             <div class="reveal" class:on={giroApp}><div>
               <div class="step" role="radiogroup" aria-label="Step per notch">
                 <span class="ind" style="transform: translateX({[1, 2, 5].indexOf(K.passo) * 100}%)" aria-hidden="true"></span>
@@ -238,7 +238,7 @@
       </div>
     </div>
 
-    <!-- Só aparece quando um gesto usa as saídas ligadas -->
+    <!-- Only appears when a gesture uses the enabled outputs -->
     <div class="reveal" class:on={usaLigadas}><div>
       <section aria-labelledby="outTitulo">
         <h2 id="outTitulo" class="text-[15px] font-semibold">Linked outputs</h2>
@@ -265,7 +265,7 @@
 {/if}
 
 <style>
-  /* o botão do K86, sólido como o desenho do teclado (acabamento Leve) */
+  /* the K86 knob, solid like the keyboard drawing (Light finish) */
   .knob-btn { border-radius: 999px; flex: none; }
   .knob-btn.gira { cursor: ns-resize; }
   .knob-art { display: block; filter: drop-shadow(0 6px 10px rgba(15,23,42,.08)); }
@@ -276,13 +276,13 @@
   .escala line.lit { stroke: #020617; }
   .escala.mudo line.lit { stroke: #94a3b8; }
 
-  /* número grande: único lugar com peso 700 */
+  /* large number: the only place with weight 700 */
   .big { display: inline-block; font-size: 56px; line-height: 64px; font-weight: 700; letter-spacing: -0.02em; transition: color .25s var(--ease); }
   .big.muted { color: #94a3b8; }
   .mute-line { stroke-dasharray: 400; stroke-dashoffset: 400; transition: stroke-dashoffset .3s var(--ease); }
   .muted-on .mute-line { stroke-dashoffset: 0; }
 
-  /* linha de gesto: acende quando o gesto é usado no teclado */
+  /* gesture row: lights up when the gesture is used on the keyboard */
   .grow { position: relative; }
   .grow::before { content: ''; position: absolute; inset: 0 -12px; border-radius: 10px; background: #e2e8f0; opacity: 0; transition: opacity .5s var(--ease); pointer-events: none; }
   .grow.hit::before { opacity: 1; transition-duration: .06s; }
@@ -293,7 +293,7 @@
   .kbd { transition: transform .09s var(--ease), background .15s var(--ease); }
   .kbd.down { transform: translateY(1px); border-bottom-width: 1px; background: #f1f5f9; }
 
-  /* segmentado do passo */
+  /* step segmented control */
   .step { position: relative; display: inline-grid; grid-template-columns: repeat(3, 44px); height: 40px; border: 2px solid #020617; border-radius: 8px; overflow: hidden; background: #fff; }
   .step .ind { position: absolute; top: 0; bottom: 0; left: 0; width: 44px; background: #020617; transition: transform .3s var(--spring); }
   .step label { position: relative; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; cursor: pointer; transition: color .2s var(--ease); }

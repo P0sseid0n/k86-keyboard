@@ -1,21 +1,21 @@
 <script>
-  // Miniatura animada de um efeito: o K86 em ponto pequeno, com cada tecla na cor da simulação.
-  // cor: (toques) => (k, t) → [r,g,b,a] (luz principal); lateral: (s, t) → [r,g,b,a] (só as faixas laterais acendem).
-  // reage: o efeito precisa de tecla apertada; a miniatura aperta teclas sozinha.
+  // Animated thumbnail of an effect: the K86 in small size, with each key in the simulation's color.
+  // cor: (toques) => (k, t) → [r,g,b,a] (main light); lateral: (s, t) → [r,g,b,a] (only the side bands light up).
+  // reage: the effect needs a key press; the thumbnail presses keys by itself.
   import { onMount } from 'svelte';
   import { layoutTeclas, LARGURA, ALTURA } from './desenho.js';
   import { animar } from './luz.js';
 
-  // versao: muda quando o conteúdo muda sem trocar a função (quadro sendo pintado)
+  // versao: changes when the content changes without swapping the function (frame being painted)
   let { cor = null, lateral = null, reage = false, rodar = true, versao = 0 } = $props();
 
   const TECLAS = layoutTeclas().map((t, i) => {
     const fila = t.y === 0 ? 0 : Math.round(t.y - .5);
     return { ...t, k: { x: (t.x + t.w / 2) / LARGURA, y: fila / 5, fila, code: t.code, i } };
   });
-  const LADO = 2.2; // largura em px da faixa lateral, de cada lado
+  const LADO = 2.2; // width in px of the side band, on each side
 
-  let pronto = $state(false); // já tem tamanho: a animação pode começar
+  let pronto = $state(false); // already has a size: the animation can start
   let canvas, ctx, larg = 0, alt = 0, ultimoToque = 0, fn = null, toques = [];
 
   function desenhar(t) {
@@ -48,8 +48,8 @@
     }
   }
 
-  // mede de novo sempre que a largura muda: a seção pode montar escondida (teclado ainda não conectado,
-  // display: none) e aí a largura é 0; a janela também pode mudar de tamanho
+  // measures again whenever the width changes: the section may mount hidden (keyboard not connected yet,
+  // display: none) and then the width is 0; the window can also be resized
   function medir() {
     const w = canvas.clientWidth;
     if (!w || w === larg) return;

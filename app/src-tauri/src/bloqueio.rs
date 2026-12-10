@@ -1,10 +1,10 @@
-//! Bloqueio de teclas: o app descarta todas as teclas no PC até ser desbloqueado (com o mouse).
+//! Key lock: the app discards every key on the PC until it is unlocked (with the mouse).
 //!
-//! Um gancho de teclado do Windows (WH_KEYBOARD_LL) descarta cada tecla antes de ela chegar a
-//! qualquer programa. O gancho só existe enquanto o bloqueio está ligado (fora dele não pesa em nada)
-//! e some sozinho se o app fechar ou travar. Vale para todos os teclados do PC, em qualquer conexão.
-//! Não bloqueia: Ctrl+Alt+Del (o Windows não deixa), atalhos Fn tratados pelo próprio teclado
-//! e teclas enviadas a janelas de administrador (o Windows não passa essas pelo gancho).
+//! A Windows keyboard hook (WH_KEYBOARD_LL) discards each key before it reaches
+//! any program. The hook only exists while the lock is on (otherwise it costs nothing)
+//! and goes away by itself if the app closes or crashes. It applies to every keyboard on the PC, on any connection.
+//! It does not block: Ctrl+Alt+Del (Windows does not allow it), Fn shortcuts handled by the keyboard itself
+//! and keys sent to administrator windows (Windows does not pass those through the hook).
 
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -30,10 +30,10 @@ pub fn estado() -> Value {
     json!({ "t": "bloqueio", "on": ligado() })
 }
 
-/// Liga o bloqueio. `emitir` recebe as teclas apertadas, para o desenho mostrar.
+/// Turns the lock on. `emitir` receives the pressed keys, for the drawing to show.
 pub fn ligar(emitir: Emitir) -> Value {
     if ligado() { return estado(); }
-    // as teclas saem do gancho por um canal: o gancho tem de responder rápido ao Windows
+    // keys leave the hook through a channel: the hook has to answer Windows quickly
     let (tx, rx) = mpsc::channel::<(&'static str, bool)>();
     *SAIDA.lock().unwrap() = Some(tx);
     std::thread::spawn(move || {
@@ -43,7 +43,7 @@ pub fn ligar(emitir: Emitir) -> Value {
     let (pronto_tx, pronto_rx) = mpsc::channel::<bool>();
     std::thread::spawn(move || unsafe {
         let mut msg: MSG = std::mem::zeroed();
-        // cria a fila de mensagens deste fio antes de publicar o id (PostThreadMessage precisa dela)
+        // creates this thread's message queue before publishing the id (PostThreadMessage needs it)
         PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_NOREMOVE);
         FIO.store(GetCurrentThreadId(), Ordering::SeqCst);
         let gancho = SetWindowsHookExW(WH_KEYBOARD_LL, Some(gancho), GetModuleHandleW(std::ptr::null()), 0);
@@ -58,7 +58,7 @@ pub fn ligar(emitir: Emitir) -> Value {
         let eu = GetCurrentThreadId();
         while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {}
         UnhookWindowsHookEx(gancho);
-        // saiu sem o desligar() (erro no laço): limpa o estado, sem mexer num bloqueio novo que já tenha começado
+        // exited without desligar() (error in the loop): clears the state, without touching a new lock that may have started
         if FIO.compare_exchange(eu, 0, Ordering::SeqCst, Ordering::SeqCst).is_ok() {
             LIGADO.store(false, Ordering::SeqCst);
             *SAIDA.lock().unwrap() = None;
@@ -81,9 +81,9 @@ pub fn desligar() -> Value {
 unsafe extern "system" fn gancho(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
     if code == HC_ACTION as i32 && LIGADO.load(Ordering::SeqCst) {
         let k = &*(l as *const KBDLLHOOKSTRUCT);
-        // teclas injetadas por programas (atalhos, leitores de tela) passam; só as físicas são bloqueadas
+        // keys injected by programs (shortcuts, screen readers) pass; only physical keys are blocked
         if k.flags & LLKHF_INJECTED == 0 {
-            // 0x200 no código: o Ctrl falso que o Windows manda junto com o AltGr
+            // 0x200 in the code: the fake Ctrl Windows sends together with AltGr
             if k.scanCode & 0x200 == 0 {
                 if let Some(c) = codigo(k.scanCode & 0xFF, k.flags & LLKHF_EXTENDED != 0) {
                     let down = w as u32 == WM_KEYDOWN || w as u32 == WM_SYSKEYDOWN;
@@ -96,8 +96,8 @@ unsafe extern "system" fn gancho(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
     CallNextHookEx(std::ptr::null_mut(), code, w, l)
 }
 
-/// Código de varredura (conjunto 1) → nome da tecla como o navegador usa (KeyboardEvent.code).
-/// Não depende do layout do Windows (ABNT2, US…), igual ao desenho.
+/// Scan code (set 1) → key name as the browser uses it (KeyboardEvent.code).
+/// Does not depend on the Windows layout (ABNT2, US…), same as the drawing.
 fn codigo(sc: u32, ext: bool) -> Option<&'static str> {
     const LINHA: [&str; 0x59] = [
         "", "Escape", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9", "Digit0", "Minus", "Equal", "Backspace", "Tab",

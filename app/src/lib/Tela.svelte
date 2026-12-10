@@ -16,7 +16,7 @@
     ? 'Connect the keyboard with the USB cable to send.'
     : 'Images only go over the USB cable. Plug it in and set the switch on the back to USB.');
 
-  // ---------- galeria ----------
+  // ---------- gallery ----------
   let itens = $state([]);
   let reg = $state({ lugares: [], principal: null });
   let vista = $state('galeria');
@@ -43,7 +43,7 @@
 
   function avisar(texto, extra = {}) { aviso = { texto, ...extra }; }
 
-  // prévia ajustada logo depois de importar, para o cartão não ficar vazio
+  // adjusted preview right after importing, so the card is not empty
   async function preparar(it) {
     try {
       const buf = await invoke('tela_arquivo', { id: it.id });
@@ -73,11 +73,11 @@
     if (ruins.length) avisar(`Couldn’t open ${ruins.join(', ')}. The file may be damaged.`, { erro: true });
     else if (r?.erro) avisar(r.erro, { erro: true });
     else if (!r) avisar('Couldn’t open the files.', { erro: true });
-    // um arquivo só: o próximo passo é ajustar e enviar
+    // a single file: the next step is adjusting and sending
     if (prontos.length === 1 && !ruins.length) abrir(prontos[0]);
   }
 
-  // ---------- menu ⋯ (mesma receita do Backup) ----------
+  // ---------- ⋯ menu (same recipe as Backup) ----------
   async function abrirMenu(id, porTecla) {
     menu = menu === id ? null : id; menuTeclado = porTecla;
     if (menu) { await tick(); document.querySelector(`#tm-${id} [role=menuitem]`)?.focus(); }
@@ -114,7 +114,7 @@
     else avisar('Couldn’t rename it.', { erro: true });
   }
 
-  // some na hora e só vai ao disco depois de 6 s, para dar tempo de desfazer
+  // disappears at once and only goes to disk after 6 s, to leave time to undo
   function confirmarApagar() {
     if (!apagado) return;
     clearTimeout(apagado.t);
@@ -135,19 +135,19 @@
   }
   function desfazer() { const f = aviso?.desfazer; aviso = null; f?.(); }
 
-  // ---------- limpar e enviar de volta ----------
-  // O teclado só sabe apagar tudo (cmd 172). Para "apagar um", o app limpa e reenvia os que a pessoa deixou marcados.
-  let devolver = $state({});               // lugar → true (enviar de volta)
+  // ---------- wipe and send back ----------
+  // The keyboard can only erase everything (cmd 172). To "delete one", the app wipes and resends the ones the user left checked.
+  let devolver = $state({});               // slot → true (send back)
   let fase = $state(null);                 // null | { etapa: 'limpando' } | { etapa: 'enviando', i, de, nome }
 
-  // o que cada lugar tem e se dá para enviar de volta (precisa estar na galeria)
+  // what each slot holds and whether it can be sent back (it must be in the gallery)
   const voltaveis = $derived(reg.lugares.map((l, i) => {
     const item = l.estado === 'cheio' && l.item ? itens.find(x => x.id === l.item) : null;
     const ajuste = item ? (l.ajuste ?? item.ajuste) : null;
     const n = item ? (i === 0 ? (ajuste ? ajuste.fim - ajuste.ini + 1 : item.quadros) : 1) : 0;
     return { i, l, item, ajuste, seg: item ? estimar(n, ajuste?.area ?? W * H) : 0 };
   }));
-  // só entra na lista o que o app conhece: vazios e não sabidos ficam de fora
+  // only what the app knows goes in the list: empty and unknown slots stay out
   const listados = $derived(voltaveis.filter(v => v.l.estado === 'cheio'));
   const escolhidos = $derived(voltaveis.filter(v => v.item && devolver[v.i]));
   const tempoLimpar = $derived(duracao(15 + escolhidos.reduce((t, v) => t + v.seg + 0.5, 0)));
@@ -181,7 +181,7 @@
 
   async function limparTela() {
     if (!cabo || limpando) return;
-    // a página principal é a última gravada: a que era principal vai por último, para continuar principal
+    // the main page is the last one written: the former main one goes last, to stay main
     const lista = [...escolhidos].sort((a, b) => (a.i === reg.principal) - (b.i === reg.principal));
     limpando = true; ui.travado = true; ui.ocupado = true; aviso = null;
     ackLimpar = { fase: 'sending', show: true };
@@ -200,20 +200,20 @@
     if (erro) avisar(erro, { erro: true });
     const f = ok ? 'ok' : 'fail';
     ackLimpar = { fase: f, show: true };
-    // o check aparece no próprio botão; depois a confirmação se fecha
+    // the check shows on the button itself; then the confirmation closes
     setTimeout(() => { ackLimpar = { fase: f, show: false }; if (ok) limpar = false; }, 1500);
   }
 
   // ---------- editor ----------
-  let it = $state(null);                   // item aberto
+  let it = $state(null);                   // open item
   let carregando = $state(false), erroAbrir = $state(false);
-  let quadros = [];                        // ImageBitmap de cada quadro (fora do $state)
+  let quadros = [];                        // ImageBitmap of each frame (outside $state)
   let n = $state(0);
   let aj = $state(null);
-  let alvo = $state(1);                    // lugar 1..5 para imagem fixa
-  let quadro = $state(0);                  // quadro mostrado na prévia
+  let alvo = $state(1);                    // slot 1..5 for a still image
+  let quadro = $state(0);                  // frame shown in the preview
   let tocando = $state(!reduce);
-  let cabeca = $state(null);               // posição contínua da agulha enquanto toca
+  let cabeca = $state(null);               // continuous playhead position while playing
   let enviando = $state(false), resultado = $state(null), ackEnvio = $state(null);
   let areaEnvio = W * H;
 
@@ -243,7 +243,7 @@
     it = item; vista = 'editor'; carregando = true; erroAbrir = false; resultado = null; aviso = null;
     quadros.forEach(b => b.close()); quadros = []; n = 0; aj = null;
     await tick();
-    reenquadrar(item.miniatura); // a câmera mergulha na tela do teclado até a prévia
+    reenquadrar(item.miniatura); // the camera dives into the keyboard's screen down to the preview
     document.getElementById('edTitulo')?.focus();
     try {
       const buf = await invoke('tela_arquivo', { id: item.id });
@@ -281,7 +281,7 @@
     await salvarAjuste();
     vista = 'galeria'; it = null; resultado = null;
     await tick();
-    reenquadrar(reg.lugares[reg.principal]?.miniatura); // e sai dela de volta à miniatura principal
+    reenquadrar(reg.lugares[reg.principal]?.miniatura); // and comes back out to the main thumbnail
     (document.getElementById(`card-${id}`) ?? document.getElementById('tlTitulo'))?.focus({ focusVisible: false });
   }
 
@@ -294,7 +294,7 @@
   function girar(d) { mudar({ giro: (aj.giro + d + 360) % 360, x: 0, y: 0 }); }
   function centralizar() { mudar({ x: 0, y: 0, zoom: 1 }); }
 
-  // ---------- prévia ----------
+  // ---------- preview ----------
   let palco = $state(), tela = $state(), faixa = $state(), caixaFaixa = $state();
   let tamPalco = $state({ w: 0, h: 0 }), tamFaixa = $state(0);
   const fim = new OffscreenCanvas(W, H);
@@ -315,7 +315,7 @@
     ctx.clearRect(0, 0, w, h);
     const bmp = quadros[quadro] ?? quadros[0];
     const { k, ox, oy } = geometria();
-    // o que fica de fora, apagado; dentro, o resultado de verdade em 240×135
+    // what is left out, dimmed; inside, the real result at 240×135
     ctx.globalAlpha = 0.28; ctx.imageSmoothingEnabled = true;
     desenhar(ctx, bmp, aj, k, ox, oy);
     ctx.globalAlpha = 1;
@@ -332,7 +332,7 @@
     faixa.width = Math.round(tamFaixa * dpr); faixa.height = hF * dpr;
     const ctx = faixa.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // miniaturas no formato da tela (240×135), tantas quantas cabem, amostradas ao longo do GIF
+    // thumbnails in the screen format (240×135), as many as fit, sampled along the GIF
     const m = Math.max(1, Math.min(n, Math.floor(tamFaixa / ((W * hF) / H + 2))));
     const cw = tamFaixa / m, k = Math.max(hF / H, cw / W), mw = W * k;
     ctx.clearRect(0, 0, tamFaixa, hF);
@@ -356,18 +356,18 @@
     pintarFaixa();
   });
 
-  // GIF tocando dentro do trecho escolhido, na velocidade escolhida
+  // GIF playing inside the chosen range, at the chosen speed
   $effect(() => {
     if (!tocando || !ehGif || !aj || vista !== 'editor') return;
     let ultimo = performance.now(), raf;
     const passo = agora => {
-      const dt = tempoQuadro(aj.atraso, area); // a prévia toca no ritmo real do teclado
+      const dt = tempoQuadro(aj.atraso, area); // the preview plays at the keyboard's real pace
       if (agora - ultimo >= dt) {
         ultimo += dt * Math.floor((agora - ultimo) / dt);
         if (agora - ultimo > dt) ultimo = agora;
         quadro = quadro >= aj.fim || quadro < aj.ini ? aj.ini : quadro + 1;
       }
-      // a agulha anda dentro do quadro, sem pular de um para o outro
+      // the playhead moves within the frame, without jumping from one to the next
       cabeca = quadro + Math.min(1, (agora - ultimo) / dt);
       raf = requestAnimationFrame(passo);
     };
@@ -375,7 +375,7 @@
     return () => { cancelAnimationFrame(raf); cabeca = null; };
   });
 
-  // arrastar para posicionar, roda para aproximar
+  // drag to position, wheel to zoom
   let arraste = $state(null);
   function apertar(e) {
     if (!aj || enviando) return;
@@ -406,7 +406,7 @@
     e.preventDefault();
   }
 
-  // ---------- trecho do GIF ----------
+  // ---------- GIF range ----------
   function mudarIni(v) {
     v = Math.max(0, Math.min(Math.round(v), aj.fim - 1));
     if (v === aj.ini) return;
@@ -419,14 +419,14 @@
     const ini = Math.max(aj.ini, v - MAX_QUADROS + 1);
     mudar({ ini, fim: v }); manterQuadro();
   }
-  // a reprodução segue de onde está; só volta para dentro se o quadro ficou fora do trecho
+  // playback continues from where it is; it only goes back inside if the frame ended up outside the range
   function manterQuadro() {
     if (quadro < aj.ini || quadro > aj.fim) quadro = aj.ini;
   }
 
-  // arrastar uma alça (ou clicar na faixa para ver um quadro)
+  // dragging a handle (or clicking the strip to see a frame)
   let alca = $state(null);
-  let posAlca = $state(0);                 // borda da alça em arraste, de 0 a 1, sem degraus
+  let posAlca = $state(0);                 // edge of the handle being dragged, from 0 to 1, without steps
   function quadroEm(e) {
     const r = caixaFaixa.getBoundingClientRect();
     return Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - r.left) / r.width) * n)));
@@ -441,7 +441,7 @@
     if (!alca) return;
     const r = caixaFaixa.getBoundingClientRect();
     let f = (e.clientX - r.left) / r.width;
-    // a alça acompanha o ponteiro; o trecho muda quando ela passa da metade de um quadro
+    // the handle follows the pointer; the range changes when it passes half a frame
     if (alca === 'ini') { f = Math.max(0, Math.min(f, aj.fim / n)); posAlca = f; mudarIni(Math.round(f * n)); }
     else { f = Math.min(1, Math.max(f, (aj.ini + 2) / n)); posAlca = f; mudarFim(Math.round(f * n) - 1); }
   }
@@ -463,8 +463,8 @@
     if (qual === 'ini') mudarIni(novo); else mudarFim(novo);
   }
 
-  // velocidade: mais à direita é mais rápido. O número é o que o teclado toca de verdade:
-  // o atraso mandado (10–255 ms) mais o tempo que ele leva para desenhar o quadro (depende da área)
+  // speed: further right is faster. The number is what the keyboard really plays:
+  // the delay sent (10–255 ms) plus the time it takes to draw the frame (depends on the area)
   let area = $state(W * H);
   let areaT;
   $effect(() => {
@@ -477,10 +477,10 @@
   const fmtFps = f => (f < 10 ? f.toFixed(1) : String(Math.round(f)));
   const fps = $derived(aj ? fpsDe(aj.atraso) : 10);
   let atrasoOriginal = $state(100);
-  // o controle anda pelo atraso ao contrário (direita = menos atraso)
+  // the control moves along the delay in reverse (right = less delay)
   function mudarVel(v) { mudar({ atraso: 265 - +v }); }
 
-  // ---------- envio ----------
+  // ---------- sending ----------
   const restante = $derived.by(() => {
     if (!ui.tela) return '';
     const falta = ui.tela.total - ui.tela.feito;
@@ -514,7 +514,7 @@
     setTimeout(() => (ackEnvio = { fase, show: false }), 1500);
   }
 
-  // ---------- montagem ----------
+  // ---------- mounting ----------
   onMount(() => {
     carregar();
     const fora = e => { if (menu && !e.target.closest('.menu-caixa')) fecharMenu(false); };
@@ -542,7 +542,7 @@
   <div class="flex flex-col gap-8" in:surgir={{ y: 0 }}>
     <h1 id="tlTitulo" tabindex="-1" class="text-[20px] font-semibold focus:outline-none">Screen</h1>
 
-    <!-- O que o app mandou para cada lugar do teclado -->
+    <!-- What the app sent to each slot of the keyboard -->
     <section aria-labelledby="tlNoTeclado">
       <h2 id="tlNoTeclado" class="mb-3 text-[15px] font-semibold">On the keyboard</h2>
       <ul class="lugares">
@@ -575,7 +575,7 @@
       {/if}
     </section>
 
-    <!-- Galeria -->
+    <!-- Gallery -->
     <section aria-labelledby="tlGaleria">
       <div class="mb-3 flex items-center justify-between gap-4">
         <h2 id="tlGaleria" class="text-[15px] font-semibold">Gallery</h2>
@@ -583,7 +583,7 @@
       </div>
 
       <div class="reveal" class:on={!!aviso}><div>
-        <!-- aviso no formato do aviso de reset do Backup; erro com borda vermelha -->
+        <!-- notice in the format of the Backup reset notice; error with a red border -->
         <div class="aviso mb-4" class:erro={aviso?.erro} role={aviso?.erro ? 'alert' : 'status'} aria-live="polite">
           {#if aviso?.erro}
             <svg class="mt-0.5 h-5 w-5 flex-none text-red-600" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.8l8 14H2z"/><path d="M10 8v4M10 14.6v.1"/></svg>
@@ -638,7 +638,7 @@
       {/if}
     </section>
 
-    <!-- Limpar a tela do teclado: a única ação destrutiva da tela, em vermelho -->
+    <!-- Wipe the keyboard screen: the only destructive action on the screen, in red -->
     <section aria-label="Clear the keyboard screen" class="flex flex-col border-t border-slate-200 pt-6">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
         <button type="button" class="lnk apagar" disabled={!cabo || limpando} aria-expanded={limpar} aria-controls="tlLimpar"
@@ -711,7 +711,7 @@
       <p class="text-[15px]">This file couldn’t be opened. It may be damaged, or in a format the app can’t read.</p>
     {:else}
       <div class="editor">
-        <!-- prévia: dentro do contorno, o que o teclado vai mostrar; arrastar e setas movem (superfície 2D, por isso "application") -->
+        <!-- preview: inside the outline, what the keyboard will show; dragging and arrows move it (2D surface, hence "application") -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
         <div class="flex min-w-0 flex-col gap-3">
         <div bind:this={palco} class="palco" class:pegando={!!arraste} tabindex={carregando ? -1 : 0} role="application"
@@ -735,7 +735,7 @@
           </div>
         </div>
 
-        <!-- ajustes e envio -->
+        <!-- settings and sending -->
         <div class="flex min-w-0 flex-col" inert={carregando || !aj}>
           <div class="linhas">
             <div class="linha">
@@ -797,7 +797,7 @@
             </div>
           </div>
 
-          <!-- botão e progresso na mesma célula (.pf-note): trocam com crossfade, sem a altura pular -->
+          <!-- button and progress in the same cell (.pf-note): they swap with a crossfade, without the height jumping -->
           <div class="pf-note pt-5">
               <div role="status" aria-live="polite" class="flex flex-col gap-2" class:off={!enviando}>
                 <div class="flex items-baseline justify-between gap-3 text-[15px]">
@@ -825,7 +825,7 @@
       </div>
 
       {#if ehGif && aj}
-        <!-- trecho do GIF, na largura inteira -->
+        <!-- GIF range, full width -->
         <section aria-labelledby="edQuadros" class="flex flex-col gap-2">
           <div class="flex items-baseline gap-3">
             <h2 id="edQuadros" class="text-[15px] font-semibold">Frames</h2>
@@ -859,27 +859,27 @@
 {/if}
 
 <style>
-  /* lugares do teclado: o GIF mais largo, as 5 imagens em seguida */
-  /* A principal fica dentro da moldura preta da tela do teclado (camera.js), que passa 20% da largura dela
-     de cada lado e 10% em cima e embaixo (o teclado de verdade: tela de 2,5 cm, bordas de 0,5 e 0,25 cm).
-     Coluna vazia de .32fr (= 20% de 1.6fr) para as outras não ficarem sob a moldura; margem de 10% (da
-     largura) em cima e embaixo da principal pelo mesmo motivo. As legendas saem do fluxo: assim a altura
-     de cada item é só a miniatura, e as menores ficam no meio da altura da principal. */
+  /* keyboard slots: the GIF wider, the 5 images after it */
+  /* The main one sits inside the black frame of the keyboard's screen (camera.js), which extends 20% of its width
+     on each side and 10% at top and bottom (the real keyboard: 2.5 cm screen, 0.5 and 0.25 cm borders).
+     Empty .32fr column (= 20% of 1.6fr) so the others don't sit under the frame; 10% margin (of the
+     width) above and below the main one for the same reason. The captions leave the flow: that way each
+     item's height is just the thumbnail, and the smaller ones sit at the middle of the main one's height. */
   .lugares { display: grid; grid-template-columns: 1.6fr .32fr repeat(5, 1fr); gap: 16px; align-items: center; padding-bottom: 60px; }
   .lugares > li { position: relative; }
-  .lugares > li:first-child { margin: calc(10% + 12px) 0; } /* + 12px de folga até o título e as legendas */
+  .lugares > li:first-child { margin: calc(10% + 12px) 0; } /* + 12px of room up to the title and the captions */
   .lugares > li:nth-child(2) { grid-column-start: 3; }
   .legenda { position: absolute; left: 0; right: 0; top: calc(100% + 8px); }
   .lugares > li:first-child .legenda { margin-top: calc(10% + 8px); }
   .galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 20px 16px; }
 
-  /* miniatura: o conteúdo real da tela, fundo preto como o visor */
+  /* thumbnail: the real content of the screen, black background like the display */
   .thumb { position: relative; display: block; width: 100%; aspect-ratio: 240 / 135; border-radius: 6px; overflow: hidden; background: #000;
            box-shadow: 0 0 0 1px #cbd5e1; transition: box-shadow .2s var(--ease), transform .12s var(--ease); }
   .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
   button.thumb:hover:not(:disabled) { outline: 2px solid #020617; outline-offset: 0; }
   button.thumb:active:not(:disabled) { transform: scale(.98); }
-  /* vazio: tela sem nada; não sabido: o mesmo fundo com "?" (sem tracejado, que parecia lugar para soltar arquivo) */
+  /* empty: blank screen; unknown: the same background with "?" (no dashes, which looked like a drop zone) */
   .thumb.vazio, .thumb.incerto { background: #e2e8f0; box-shadow: none; display: grid; place-items: center; }
   .interroga { font-size: 20px; font-weight: 600; line-height: 1; color: #64748b; }
   .thumb.principal, button.thumb.principal:hover:not(:disabled) { outline: 2px solid #020617; outline-offset: 2px; }
@@ -891,7 +891,7 @@
   .btn.pri { background: #020617; border-color: #020617; color: #f8fafc; }
   .btn.pri:hover:not(:disabled) { background: #1e293b; border-color: #1e293b; }
   .btn:active:not(:disabled) { transform: scale(.98); }
-  /* única cor fora do slate na interface: o vermelho da ação que apaga a tela do teclado */
+  /* the only non-slate color in the interface: the red of the action that wipes the keyboard screen */
   .btn.danger { background: #dc2626; border-color: #dc2626; color: #fff; }
   .btn.danger:hover:not(:disabled) { background: #b91c1c; border-color: #b91c1c; }
   .btn.danger:disabled { color: #fff; background: #b91c1c; border-color: #b91c1c; }
@@ -901,14 +901,14 @@
   .fechar:hover { background: rgba(15,23,42,.07); color: #020617; }
   .fechar svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 
-  /* lista do que volta depois da limpeza */
+  /* list of what comes back after the wipe */
   .volta { border-top: 1px solid #e2e8f0; }
   .volta li { border-bottom: 1px solid #e2e8f0; }
   .mini { position: relative; width: 48px; aspect-ratio: 240 / 135; flex: none; border-radius: 4px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px #cbd5e1; }
   .mini.sem { background: #e2e8f0; box-shadow: none; }
   .mini img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
 
-  /* link de perigo: a mesma forma do .lnk, em vermelho e com a lixeira */
+  /* danger link: the same shape as .lnk, in red and with the trash can */
   .lnk.apagar { display: inline-flex; align-items: center; gap: 6px; color: #b91c1c; text-decoration-color: #fca5a5; }
   .lnk.apagar:hover:not(:disabled), .lnk.apagar[aria-expanded="true"] { text-decoration-color: #b91c1c; }
   .lnk.apagar svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -947,7 +947,7 @@
 
   /* editor */
   .editor { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 40px; }
-  .palco { position: relative; min-height: 300px; aspect-ratio: 16 / 10; max-height: 52vh; border-radius: 12px; background: transparent; /* atrás fica a tela do teclado, com a moldura preta (camera.js) */
+  .palco { position: relative; min-height: 300px; aspect-ratio: 16 / 10; max-height: 52vh; border-radius: 12px; background: transparent; /* behind it sits the keyboard screen, with the black frame (camera.js) */
            overflow: hidden; cursor: grab; touch-action: none; }
   .palco.pegando { cursor: grabbing; }
   .palco:focus-visible { outline: 2px solid #020617; outline-offset: 2px; }
@@ -989,7 +989,7 @@
   .prog { height: 8px; border-radius: 4px; background: rgba(100,116,139,.22); overflow: hidden; }
   .prog > i { display: block; height: 100%; border-radius: 4px; background: #020617; transition: width .3s var(--ease); }
 
-  /* faixa de quadros: o trecho mantido fica claro, o resto apagado; duas alças nas bordas do trecho */
+  /* frame strip: the kept range is bright, the rest dimmed; two handles at the edges of the range */
   .trecho { position: relative; flex: 1; min-width: 0; height: 44px; user-select: none; -webkit-user-select: none; touch-action: none; cursor: pointer; }
   .trecho .fora { position: absolute; top: 0; bottom: 0; background: rgba(248,250,252,.8); pointer-events: none; }
   .trecho .janela { position: absolute; top: 0; bottom: 0; box-shadow: inset 0 0 0 2px #020617; border-radius: 6px; pointer-events: none; }

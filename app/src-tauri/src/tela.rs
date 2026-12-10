@@ -1,6 +1,6 @@
-//! Tela 240×135 (PROTOCOL.md §12): galeria do app, registro do que foi mandado para cada lugar
-//! e o que o envio precisa. O teclado não devolve as imagens, então o app lembra o que mandou.
-//! O envio em si roda na thread do teclado (`teclado.rs`, bloco "tela").
+//! 240×135 screen (PROTOCOL.md §12): the app's gallery, a record of what was sent to each slot
+//! and what sending needs. The keyboard does not return the images, so the app remembers what it sent.
+//! The sending itself runs on the keyboard thread (`teclado.rs`, "screen" block).
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -8,12 +8,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// Lugares: 0 = GIF; 1..5 = imagens fixas (espaços 0..4 do teclado).
+/// Slots: 0 = GIF; 1..5 = still images (keyboard spaces 0..4).
 pub const LUGARES: usize = 6;
 pub const MAX_QUADROS: usize = 122;
 
 pub struct Envio {
-    /// None = GIF; Some(espaço 0..4) = imagem fixa
+    /// None = GIF; Some(space 0..4) = still image
     pub espaco: Option<u8>,
     pub atraso: u8,
     pub rect: [u16; 4],
@@ -21,8 +21,8 @@ pub struct Envio {
 }
 
 impl Envio {
-    /// Corpo cru vindo da interface: 16 bytes de cabeçalho
-    /// [lugar, atraso, 0, 0, esq u16, topo u16, dir u16, base u16, 4 × 0] + quadros RGB565 (coluna por coluna) do mesmo tamanho.
+    /// Raw body from the interface: 16-byte header
+    /// [slot, delay, 0, 0, left u16, top u16, right u16, bottom u16, 4 × 0] + RGB565 frames (column by column) of the same size.
     pub fn ler(b: &[u8]) -> Result<(usize, Envio), &'static str> {
         if b.len() < 16 { return Err("The image data didn’t arrive complete."); }
         let lugar = b[0] as usize;
@@ -42,7 +42,7 @@ impl Envio {
     }
 }
 
-// ---------- limpeza (cmd 172): o teclado avisa 05 2C quando termina ----------
+// ---------- wipe (cmd 172): the keyboard sends 05 2C when it finishes ----------
 
 static LIMPEZAS: Mutex<u64> = Mutex::new(0);
 static LIMPOU: Condvar = Condvar::new();
@@ -58,7 +58,7 @@ pub fn esperar_limpeza(antes: u64, ate: Duration) -> bool {
     *g != antes
 }
 
-// ---------- galeria e registro ----------
+// ---------- gallery and record ----------
 
 fn agora() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0) }
 
@@ -66,34 +66,34 @@ fn agora() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_mi
 pub struct Item {
     pub id: String,
     pub nome: String,
-    /// "gif" (2 quadros ou mais) | "imagem"
+    /// "gif" (2 frames or more) | "imagem" (still image)
     pub tipo: String,
     pub ext: String,
     pub quadros: u32,
     pub criado: u64,
-    /// enquadramento, giro, corte de quadros e velocidade, como a interface deixou
+    /// framing, rotation, frame trimming and speed, as the interface left them
     #[serde(default)] pub ajuste: Value,
-    /// prévia 240×135 já ajustada (data URL)
+    /// 240×135 preview already adjusted (data URL)
     #[serde(default)] pub miniatura: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Default)]
 pub struct Lugar {
-    /// "?" = não sabido (mandado fora do app) | "vazio" | "cheio"
+    /// "?" = unknown (sent outside the app) | "vazio" (empty) | "cheio" (filled)
     pub estado: String,
     #[serde(default)] pub item: Option<String>,
     #[serde(default)] pub nome: Option<String>,
     #[serde(default)] pub quadros: u32,
     #[serde(default)] pub miniatura: String,
     #[serde(default)] pub quando: u64,
-    /// enquadramento e trecho usados no envio (a miniatura do GIF anima com eles)
+    /// framing and range used when sending (the GIF thumbnail animates with them)
     #[serde(default)] pub ajuste: Value,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Registro {
     pub lugares: Vec<Lugar>,
-    /// a página principal é a última gravada
+    /// the main page is the last one written
     pub principal: Option<usize>,
 }
 
@@ -160,7 +160,7 @@ impl Galeria {
         std::fs::read(self.pasta.join(format!("{id}.{ext}"))).ok()
     }
 
-    /// Campos que a interface descobre ou muda: nome, tipo, quadros, ajuste, miniatura.
+    /// Fields the interface discovers or changes: name, type, frames, adjustment, thumbnail.
     pub fn mudar(&self, id: &str, v: &Value) -> Option<Item> {
         let mut itens = self.itens.lock().unwrap();
         let it = itens.iter_mut().find(|i| i.id == id)?;
@@ -186,7 +186,7 @@ impl Galeria {
         true
     }
 
-    /// Depois de um envio confirmado: o lugar guarda a prévia, e vira a página principal.
+    /// After a confirmed send: the slot keeps the preview and becomes the main page.
     pub fn registrar(&self, lugar: usize, item: Option<String>, nome: String, quadros: u32, miniatura: String, ajuste: Value) -> Value {
         let mut r = self.reg.lock().unwrap();
         if lugar < LUGARES {

@@ -14,7 +14,7 @@
   let caixa;
 
 
-  // a janela acompanha a altura do conteúdo (o seletor de perfil some sem teclado)
+  // the window follows the content's height (the profile selector disappears without a keyboard)
   async function ajustar() {
     await tick();
     if (caixa) getCurrentWindow().setSize(new LogicalSize(272, Math.ceil(caixa.offsetHeight))).catch(() => {});
@@ -69,7 +69,7 @@
 </div>
 
 <style>
-  /* a janela inteira é o painel: sem cantos nem margem próprios (o Windows arredonda, faz a sombra e o acrílico) */
+  /* the whole window is the panel: no corners or margin of its own (Windows rounds it and draws the shadow and acrylic) */
   .bandeja { border-radius: 0; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none;
              background: linear-gradient(180deg, rgba(2,6,23,.84), rgba(15,23,42,.78)); box-shadow: none; user-select: none; }
   .acoes button { height: 26px; border-radius: 6px; font-size: 12px; font-weight: 600;

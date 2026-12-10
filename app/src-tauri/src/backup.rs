@@ -1,5 +1,5 @@
-//! Backups do teclado: retratos guardados como .json na pasta do app (`backups/`).
-//! O que entra e por quê: PROTOCOL.md §4–§13. As imagens da tela ficam de fora: o teclado não as devolve.
+//! Keyboard backups: snapshots saved as .json in the app folder (`backups/`).
+//! What goes in and why: PROTOCOL.md §4–§13. Screen images are left out: the keyboard does not return them.
 
 use crate::knob::PerfilKnob;
 use serde::{Deserialize, Serialize};
@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Quantos backups automáticos ficam guardados.
+/// How many automatic backups are kept.
 const AUTOS: usize = 5;
 
 pub fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{x:02x}")).collect() }
@@ -18,27 +18,27 @@ pub fn de_hex(s: &str) -> Option<Vec<u8>> {
     (0..s.len()).step_by(2).map(|i| u8::from_str_radix(s.get(i..i + 2)?, 16).ok()).collect()
 }
 
-/// O que foi lido do teclado. Os campos binários vão em hex.
+/// What was read from the keyboard. Binary fields are stored as hex.
 #[derive(Clone, Serialize, Deserialize, PartialEq)]
 pub struct Retrato {
-    /// cmd 135, bytes 1..8: modo, velocidade, brilho, opção, R, G, B
+    /// cmd 135, bytes 1..8: mode, speed, brightness, option, R, G, B
     pub luz: String,
     /// cmd 136, bytes 1..8
     pub lateral: String,
     /// cmd 134, bytes 1..5
     pub opcoes: String,
     pub debounce: u8,
-    /// segundos: sono leve BT, sono leve 2.4G, profundo BT, profundo 2.4G
+    /// seconds: light sleep BT, light sleep 2.4G, deep BT, deep 2.4G
     pub sono: [u16; 4],
     pub autoos: u8,
-    /// mapa de teclas dos perfis 1–4 (cmd 137), 512 bytes cada
+    /// key map of profiles 1–4 (cmd 137), 512 bytes each
     pub mapas: Vec<String>,
-    /// camada Fn (cmd 144, camada 0), 512 bytes
+    /// Fn layer (cmd 144, layer 0), 512 bytes
     #[serde(rename = "fn")]
     pub camada_fn: String,
-    /// macros não vazias: nº → bytes (sem os zeros do fim)
+    /// non-empty macros: number → bytes (without the trailing zeros)
     pub macros: BTreeMap<u8, String>,
-    /// desenhos de cor por tecla 1–3 (cmd 140), 384 bytes cada; só quando pedidos
+    /// per-key color drawings 1–3 (cmd 140), 384 bytes each; only when requested
     #[serde(default)]
     pub desenhos: Option<Vec<String>>,
 }
@@ -49,15 +49,15 @@ pub struct Backup {
     pub id: String,
     #[serde(default)]
     pub nome: String,
-    /// ms desde 1970
+    /// ms since 1970
     pub criado: u64,
-    /// "restore" = feito sozinho antes de uma restauração
+    /// "restore" = made automatically before a restore
     #[serde(default)]
     pub auto: Option<String>,
     #[serde(default)]
     pub firmware: Option<String>,
     pub teclado: Retrato,
-    /// ações do knob que o app faz (sem as saídas ligadas, que são deste PC)
+    /// knob actions handled by the app (without the enabled outputs, which belong to this PC)
     #[serde(default)]
     pub knob: Option<[PerfilKnob; 4]>,
 }
@@ -71,7 +71,7 @@ impl Backup {
         })
     }
 
-    /// Confere tamanhos antes de mandar algo ao teclado (arquivo importado ou editado à mão).
+    /// Checks sizes before sending anything to the keyboard (imported or hand-edited file).
     pub fn valido(&self) -> bool {
         let t = &self.teclado;
         let tam = |s: &str, n: usize| de_hex(s).is_some_and(|b| b.len() == n);
@@ -93,7 +93,7 @@ impl Pasta {
     pub fn nova(dir: PathBuf) -> Self { Self { dir } }
 
     fn arquivo(&self, id: &str) -> Option<PathBuf> {
-        // id só com dígitos: nada de caminhos vindos da interface
+        // digits-only id: no paths coming from the interface
         if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) { return None; }
         Some(self.dir.join(format!("{id}.json")))
     }
@@ -126,7 +126,7 @@ impl Pasta {
         Some(b)
     }
 
-    /// Mantém só os automáticos mais novos.
+    /// Keeps only the newest automatic backups.
     fn podar(&self) {
         for b in self.todos().into_iter().filter(|b| b.auto.is_some()).skip(AUTOS) {
             if let Some(p) = self.arquivo(&b.id) { let _ = std::fs::remove_file(p); }
@@ -149,7 +149,7 @@ impl Pasta {
         serde_json::to_vec_pretty(&b).ok().is_some_and(|t| std::fs::write(destino, t).is_ok())
     }
 
-    /// Lê um arquivo exportado e guarda como um backup novo (fica com a data original).
+    /// Reads an exported file and saves it as a new backup (keeping the original date).
     pub fn importar(&self, origem: &Path) -> Result<Value, &'static str> {
         let mut b = ler_arquivo(origem).ok_or("This file isn’t a K86 backup.")?;
         if !b.valido() { return Err("This backup is incomplete or damaged."); }

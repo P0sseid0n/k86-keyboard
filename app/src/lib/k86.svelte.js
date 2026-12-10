@@ -10,16 +10,16 @@ export const S = $state({
 
 export const ack = $state({});
 
-// áudio do Windows (saídas, app em foco, microfone) e o que o botão faz no perfil atual
+// Windows audio (outputs, focused app, microphone) and what the knob does on the current profile
 export const A = $state({ saidas: [], apps: [], foco: null, foco_nome: null, mic: null });
 export const K = $state({ ok: false, lendo: false, falhou: false, perfil: 0, giro: 'windows', aperto: 'windowsMute', passo: 2, app: null, ligadas: [] });
-// reset: o teclado avisou um reset de fábrica (Fn + Esc) nesta sessão; prog: andamento do backup/restauração
-// tela: andamento do envio para a tela do teclado; travado: a navegação espera o envio acabar
-// bloqueio: o app está bloqueando todas as teclas do PC
+// reset: the keyboard reported a factory reset (Fn + Esc) in this session; prog: backup/restore progress
+// tela: progress of the send to the keyboard screen; travado: navigation waits for the send to finish
+// bloqueio: the app is blocking every key on the PC
 export const ui = $state({ secao: 'inicio', pacote: 0, ocupado: false, reset: false, prog: null, tela: null, travado: false, bloqueio: false });
 
-// ---------- o que o giro do botão controla agora (seção Knob e desenho da tela inicial) ----------
-// o que o giro faz quando não mexe em volume
+// ---------- what turning the knob controls now (Knob section and the Home drawing) ----------
+// what the turn does when it does not touch volume
 const GIRO_LIVRE = {
   scroll: { txt: 'Scroll', nome: 'Turn right to scroll down' },
   zoom: { txt: 'Zoom', nome: 'Turn right to zoom in' },
@@ -28,7 +28,7 @@ const GIRO_LIVRE = {
 export const mesmoApp = (a, b) => (a ?? '').toLowerCase() === (b ?? '').toLowerCase();
 export const nomeApp = exe => { const n = (exe ?? '').replace(/\.exe$/i, ''); return n.charAt(0).toUpperCase() + n.slice(1); };
 
-// chame dentro de $derived: lê K e A
+// call inside $derived: reads K and A
 export function alvoKnob() {
   if (K.giro === 'linked') {
     const l = A.saidas.filter(s => K.ligadas.includes(s.id));
@@ -48,7 +48,7 @@ export function alvoKnob() {
   return { vol: p?.vol ?? null, mudo: !!p?.mudo, nome: 'Windows volume' };
 }
 
-// enquanto o envio não volta, vale o valor pedido, não o dos avisos
+// until the send comes back, the requested value counts, not the one from events
 const pendente = new Set();
 const ouvintes = new Set();
 
@@ -89,7 +89,7 @@ export async function lerKnob() {
   else { K.ok = false; K.falhou = true; }
 }
 
-// grava o gesto no teclado; enquanto não volta, a escolha já aparece
+// writes the gesture to the keyboard; until it comes back, the choice already shows
 export async function mudarKnob(campo, valor) {
   const chave = campo === 'giro' ? 'knobGiro' : 'knobAperto';
   const antes = K[campo];
@@ -139,7 +139,7 @@ async function enviar(chave, campo, valor, chamada) {
 }
 
 export async function mudarOpcao(k, v) {
-  // ledOff e economia andam juntos, como no Fn + ]
+  // ledOff and power saving go together, as with Fn + ]
   if (k === 'ledoff') { pendente.add('eco'); S.eco = v; }
   const r = await enviar(k, k, v, () => invoke('mudar_opcao', { chave: k, valor: v }));
   if (k === 'ledoff') { pendente.delete('eco'); S.eco = r?.estado ? r.estado.eco : S.ledoff; }
@@ -154,13 +154,13 @@ export async function trocarPerfil(n) {
   finally { ui.ocupado = false; }
 }
 
-// ---------- bloqueio de teclas: o app descarta todas as teclas no PC (bloqueio.rs) ----------
+// ---------- key lock: the app discards every key on the PC (bloqueio.rs) ----------
 function aplicarBloqueio(r) {
   const on = !!r?.on;
   if (on === ui.bloqueio) return;
   if (!on) desenho.atual?.soltar();
   ui.bloqueio = on;
-  ui.travado = on; // a navegação fica parada enquanto as teclas estão bloqueadas
+  ui.travado = on; // navigation is frozen while keys are locked
 }
 export async function ligarBloqueio() {
   const r = await invoke('bloqueio_ligar').catch(() => null);
@@ -171,16 +171,16 @@ export async function desligarBloqueio() {
   aplicarBloqueio(await invoke('bloqueio_desligar').catch(() => ({ on: false })));
 }
 
-// ---------- Lighting: luz principal (cmd 7) e lateral (cmd 8) ----------
-// desenhos: o que o app viu em cada desenho de cor por tecla ({ código: [r,g,b] } ou null = não sabido).
-// O teclado só devolve o desenho exibido, então a miniatura vem da última vez que ele foi escolhido aqui.
+// ---------- Lighting: main light (cmd 7) and side strip (cmd 8) ----------
+// desenhos: what the app saw in each per-key color drawing ({ code: [r,g,b] } or null = unknown).
+// The keyboard only returns the drawing on display, so the thumbnail comes from the last time it was chosen here.
 function lerDesenhos() {
   try { const d = JSON.parse(localStorage.getItem('k86.desenhos')); if (Array.isArray(d) && d.length === 3) return d; } catch {}
   return [null, null, null];
 }
 function guardarDesenhos() { try { localStorage.setItem('k86.desenhos', JSON.stringify(L.desenhos)); } catch {} }
-// anim: a animação por tecla guardada no app ({ quadros: [{ código: [r,g,b] do LED }], pausa em centésimos } ou null)
-// lendoDesenho: n (0–2) enquanto o app lê esse desenho do teclado
+// anim: the per-key animation saved in the app ({ quadros: [{ code: LED [r,g,b] }], pausa in hundredths } or null)
+// lendoDesenho: n (0–2) while the app reads that drawing from the keyboard
 export const L = $state({ barras: Array(32).fill(0), desenhos: lerDesenhos(), musica: { saida: null }, anim: null, lendoDesenho: null, animEnvio: null });
 
 const deHexMapa = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, [0, 2, 4].map(i => parseInt(v.slice(i, i + 2), 16))]));
@@ -189,7 +189,7 @@ export async function lerAnim() {
   const a = await invoke('animacao_ler').catch(() => null);
   L.anim = a?.quadros?.length ? { quadros: a.quadros.map(deHexMapa), pausa: a.pausa ?? 50 } : null;
 }
-// usar a animação guardada: o teclado não devolve os quadros nem se sabe se ficam ao desligar, então reenvia tudo
+// use the saved animation: the keyboard does not return the frames and it is unknown whether they survive power-off, so resend everything
 export async function tocarAnim(chave) {
   if (!L.anim) return;
   clearTimeout(ack[chave]?.t);
@@ -200,7 +200,7 @@ export async function tocarAnim(chave) {
     return r;
   });
 }
-// envio da animação (quadros em hex do LED); L.animEnvio mostra o andamento enquanto o teclado está parado
+// animation send (frames in LED hex); L.animEnvio shows the progress while the keyboard is frozen
 export async function enviarAnim(quadros, pausa) {
   L.animEnvio = { feito: 0, total: quadros.length };
   const r = await invoke('animacao_gravar', { quadros, pausa, brilho: 4 }).catch(() => null);
@@ -209,7 +209,7 @@ export async function enviarAnim(quadros, pausa) {
   return r;
 }
 
-// uma gravação por vez em cada luz; mudanças rápidas (arrastar o controle) ficam só com a última
+// one write at a time per light; fast changes (dragging the control) keep only the last one
 const fila = { luz: null, lateral: null }, gravando = { luz: false, lateral: false };
 export function mudarLuz(qual, campos, chave) {
   const atual = S[qual];
@@ -226,7 +226,7 @@ async function gravarLuz(qual, antes) {
   let r = null, chave;
   while (fila[qual]) {
     const { novo } = fila[qual]; chave = fila[qual].chave; fila[qual] = null;
-    // desenho que o app nunca viu: lê para a miniatura (o teclado para ~1 s); a tela mostra que está lendo
+    // a drawing the app has never seen: read it for the thumbnail (the keyboard freezes ~1 s); the screen shows it is reading
     const n = (novo.opcao >> 4) & 3, ler = qual === 'luz' && novo.modo === 13 && !L.desenhos[n];
     if (ler) L.lendoDesenho = n;
     try { r = await invoke('luz_mudar', { qual: qual === 'luz' ? 7 : 8, luz: novo, lerDesenho: ler }); } catch { r = null; }

@@ -1,4 +1,4 @@
-//! Ícone na bandeja do Windows e a janelinha que abre ao clicar nele.
+//! Windows tray icon and the small window that opens when it is clicked.
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -14,11 +14,13 @@ const ALTURA: f64 = 128.0;
 
 fn sim() -> bool { true }
 
-/// Ajustes que o Rust precisa conhecer (o resto fica no localStorage da janela).
+/// Settings the Rust side needs to know (the rest lives in the window's localStorage).
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Config {
     #[serde(default = "sim")]
     pub fechar_bandeja: bool,
+    #[serde(default = "sim")]
+    pub procurar_atualizacao: bool,
 }
 
 pub struct Ajustes {
@@ -30,7 +32,7 @@ impl Ajustes {
     pub fn abrir(arquivo: PathBuf) -> Self {
         let cfg = std::fs::read_to_string(&arquivo).ok()
             .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or(Config { fechar_bandeja: true });
+            .unwrap_or(Config { fechar_bandeja: true, procurar_atualizacao: true });
         Self { arquivo, cfg: Mutex::new(cfg) }
     }
 
@@ -41,8 +43,8 @@ impl Ajustes {
     }
 }
 
-/// Quando a janelinha some por perder o foco e quando houve duplo clique:
-/// evitam que o mesmo clique no ícone feche e reabra a janelinha.
+/// When the small window disappeared because it lost focus, and when there was a double click:
+/// they keep the same click on the icon from closing and reopening the small window.
 #[derive(Default)]
 pub struct Cliques {
     sumiu: Mutex<Option<Instant>>,
@@ -66,20 +68,20 @@ pub fn esconder_popup(app: &AppHandle) {
     if let Some(p) = app.get_webview_window(POPUP) { let _ = p.hide(); }
 }
 
-/// Popup perdeu o foco: some e anota a hora.
+/// Popup lost focus: hide it and note the time.
 pub fn popup_sem_foco(app: &AppHandle) {
     *app.state::<Cliques>().sumiu.lock().unwrap() = Some(Instant::now());
     esconder_popup(app);
 }
 
-/// Coloca a janelinha logo acima do ícone (ou ao lado, se a barra de tarefas estiver em outra borda).
-/// Usa o ponto do clique: no Windows 11 o retângulo do ícone muitas vezes vem zerado
-/// (sobretudo com o ícone em "ícones ocultos"), o que jogava a janelinha no canto da tela.
+/// Places the small window right above the icon (or beside it, if the taskbar is on another edge).
+/// Uses the click point: on Windows 11 the icon rectangle often comes back zeroed
+/// (especially with the icon under "hidden icons"), which threw the small window into the screen corner.
 fn posicionar(app: &AppHandle, clique: PhysicalPosition<f64>, icone: &Rect) {
     let Some(p) = app.get_webview_window(POPUP) else { return };
     let Ok(Some(mon)) = app.monitor_from_point(clique.x, clique.y) else { return };
     let esc = mon.scale_factor();
-    // a janelinha ajusta a altura ao conteúdo; o tamanho real vale mais que o inicial
+    // the small window fits its height to the content; the real size beats the initial one
     let (w, h) = p.outer_size().map(|s| (s.width as f64, s.height as f64)).unwrap_or((LARGURA * esc, ALTURA * esc));
     let m = 6.0 * esc;
     let (mx, my) = (mon.position().x as f64, mon.position().y as f64);
@@ -88,10 +90,10 @@ fn posicionar(app: &AppHandle, clique: PhysicalPosition<f64>, icone: &Rect) {
     let (ax, ay) = (area.position.x as f64, area.position.y as f64);
     let (aw, ah) = (area.size.width as f64, area.size.height as f64);
 
-    // a borda da barra de tarefas é a que falta na área útil
+    // the taskbar edge is the one missing from the work area
     let (cima, baixo) = (ay - my, (my + mh) - (ay + ah));
     let (esq, dir) = (ax - mx, (mx + mw) - (ax + aw));
-    // topo do ícone: o retângulo, quando vem certo (contém o clique); senão, um pouco acima do clique
+    // top of the icon: the rectangle, when it is right (contains the click); otherwise, a little above the click
     let ip = icone.position.to_physical::<f64>(esc);
     let it = icone.size.to_physical::<f64>(esc);
     let retangulo_ok = it.width > 0.0 && clique.x >= ip.x && clique.x <= ip.x + it.width
@@ -105,11 +107,11 @@ fn posicionar(app: &AppHandle, clique: PhysicalPosition<f64>, icone: &Rect) {
     } else if dir > 0.0 && dir > baixo {
         (ax + aw - w - m, clique.y - h / 2.0)
     } else if clique.y >= ay + ah {
-        // ícone na própria barra de tarefas (embaixo): logo acima dela, como os painéis do Windows
-        // folga de 6 px: a borda de baixo fica na altura da dica "K86" do Windows
+        // icon on the taskbar itself (bottom): right above it, like the Windows flyouts
+        // 6 px gap: the bottom edge lines up with the Windows "K86 Studio" tooltip
         (clique.x - w / 2.0, ay + ah - h - m)
     } else {
-        // ícone no painel de ícones ocultos (ou barra que se esconde): acima do ícone
+        // icon in the hidden icons panel (or an auto-hiding taskbar): above the icon
         (clique.x - w / 2.0, topo_icone - h - 8.0 * esc)
     };
     let x = x.clamp(ax + m, (ax + aw - w - m).max(ax + m));
@@ -120,15 +122,15 @@ fn posicionar(app: &AppHandle, clique: PhysicalPosition<f64>, icone: &Rect) {
 fn alternar_popup(app: &AppHandle, clique: PhysicalPosition<f64>, icone: &Rect) {
     let Some(p) = app.get_webview_window(POPUP) else { return };
     if p.is_visible().unwrap_or(false) { let _ = p.hide(); return; }
-    // o clique que tirou o foco da janelinha já a fechou; não reabrir
+    // the click that took focus from the small window already closed it; don't reopen
     if recente(&app.state::<Cliques>().sumiu, 300) { return; }
     posicionar(app, clique, icone);
     let _ = p.show();
     let _ = p.set_focus();
 }
 
-/// Sem a borda fina que o Windows 11 desenha na cor de destaque (vermelha aqui) quando a janela tem foco.
-/// Os cantos arredondados e a sombra do Windows continuam.
+/// Without the thin border Windows 11 draws in the accent color (red here) when the window has focus.
+/// The rounded corners and the Windows shadow stay.
 fn sem_borda(p: &tauri::WebviewWindow) {
     use windows_sys::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE};
     let Ok(h) = p.hwnd() else { return };
@@ -142,7 +144,7 @@ pub fn criar(app: &AppHandle) -> tauri::Result<()> {
     app.manage(Cliques::default());
 
     WebviewWindowBuilder::new(app, POPUP, WebviewUrl::App("index.html".into()))
-        .title("K86")
+        .title("K86 Studio")
         .inner_size(LARGURA, ALTURA)
         .resizable(false)
         .maximizable(false)
@@ -159,7 +161,7 @@ pub fn criar(app: &AppHandle) -> tauri::Result<()> {
     if let Some(p) = app.get_webview_window(POPUP) { sem_borda(&p); }
 
     let mut t = TrayIconBuilder::with_id("k86")
-        .tooltip("K86")
+        .tooltip("K86 Studio")
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, ev| {
             let app = tray.app_handle();
@@ -167,7 +169,7 @@ pub fn criar(app: &AppHandle) -> tauri::Result<()> {
                 TrayIconEvent::Click { button, button_state: MouseButtonState::Up, position, rect, .. }
                     if matches!(button, MouseButton::Left | MouseButton::Right) =>
                 {
-                    // o soltar que vem logo depois do duplo clique não abre a janelinha
+                    // the release that comes right after the double click does not open the small window
                     if recente(&app.state::<Cliques>().duplo, 600) { return; }
                     alternar_popup(app, position, &rect);
                 }

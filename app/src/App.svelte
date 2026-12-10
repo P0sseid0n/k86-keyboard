@@ -3,6 +3,7 @@
   import { S, ui, iniciar } from './lib/k86.svelte.js';
   import Perfil from './lib/Perfil.svelte';
   import Conexao from './lib/Conexao.svelte';
+  import Atualizacao from './lib/Atualizacao.svelte';
   import Inicio from './lib/Inicio.svelte';
   import Knob from './lib/Knob.svelte';
   import Backup from './lib/Backup.svelte';
@@ -33,7 +34,7 @@
   const pagina = sec => (sec === 'inicio' ? pgInicio : sec === 'knob' ? pgKnob : sec === 'backup' ? pgBackup : sec === 'tela' ? pgTela : sec === 'luz' ? pgLuz : pgOutra);
 
   const off = $derived(S.conn === 'off');
-  // teclado resetado: no Backup, as teclas do retrato apagam e acendem uma a uma (a cada vez que se entra lá)
+  // keyboard reset: on Backup, the snapshot's keys go dark and light up one by one (every time you go there)
   $effect(() => { if (ui.reset && atual === 'backup') pedirOnda('apaga'); });
 
   onMount(async () => {
@@ -48,7 +49,7 @@
   }
 
   function irPara(sec) {
-    if (sec === atual || ui.travado) return; // envio para a tela em andamento
+    if (sec === atual || ui.travado) return; // a send to the screen is in progress
     const desce = ORDEM.indexOf(sec) > ORDEM.indexOf(atual);
     const sai = desce ? 'out-up' : 'out-down', entra = desce ? 'out-down' : 'out-up';
     const de = atual;
@@ -56,13 +57,13 @@
     if (!PROPRIAS.includes(sec)) outra = NOMES[sec];
     const mostra = pagina(sec), esconde = pagina(de);
     pousar();
-    // Keys e Macros dividem a mesma página: só a câmera desliza
+    // Keys and Macros share the same page: only the camera slides
     if (mostra === esconde) {
       mostra.style.transition = 'none';
       if (!voar({ de, para: sec, esconde, mostra, ref: pgInicio.querySelector('#kb'), main })) mostra.style.transition = '';
       return;
     }
-    // a página que entra é medida já no lugar (sem o out-*) para a câmera saber onde ela termina
+    // the incoming page is measured already in place (without out-*) so the camera knows where it ends
     mostra.style.transition = 'none'; mostra.classList.remove('out-up', 'out-down');
     const voou = voar({ de, para: sec, esconde, mostra, ref: pgInicio.querySelector('#kb'), main });
     esconde.classList.remove('out-up', 'out-down'); esconde.classList.add(sai, 'pointer-events-none');
@@ -97,6 +98,8 @@
         {/each}
       </nav>
       <div class="flex-1"></div>
+
+      <Atualizacao />
 
       <div class="reveal" class:on={!off}><Perfil /></div>
 
@@ -143,7 +146,7 @@
 
     <div bind:this={pgBackup} class="page out-down pointer-events-none absolute inset-0 overflow-y-auto" inert>
       <div class="flex flex-col px-12 pb-10 pt-10">
-        <!-- à direita do título, o lugar onde o teclado (camera.js) pousa: o retrato do que vai ser salvo -->
+        <!-- right of the title, the place where the keyboard (camera.js) lands: the snapshot of what will be saved -->
         <div class="flex items-start justify-between gap-6">
           <h1 class="text-[20px] font-semibold">Backup</h1>
           <div class="kb-backup h-[136px] w-[380px] flex-none" aria-hidden="true"></div>
@@ -154,7 +157,7 @@
 
     <div bind:this={pgOutra} class="page out-down pointer-events-none absolute inset-0 px-12 pt-10" inert>
       <h1 class="text-[20px] font-semibold">{outra}</h1>
-      <p class="mt-2 text-[15px] text-slate-700">This section hasn’t been designed yet.</p>
+      <p class="mt-2 max-w-[560px] text-[15px] text-slate-700">Not in the app yet. The keyboard supports it and the commands are documented in the project’s PROTOCOL.md, so this section can be built on top of them.</p>
     </div>
   </main>
 </div>

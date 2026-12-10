@@ -1,3 +1,4 @@
+mod atualizacao;
 mod audio;
 mod backup;
 mod bandeja;
@@ -29,7 +30,7 @@ fn estado(k: Est<'_, K86>) -> Value {
     k.estado()
 }
 
-/// Mudança feita numa janela (principal ou bandeja): as outras ficam sabendo como se fosse um aviso do teclado.
+/// Change made in one window (main or tray): the others learn about it as if it were a keyboard event.
 fn contar_as_outras(app: &tauri::AppHandle, quem: &str, o: &str, r: &Value) {
     if r["ok"] != true { return; }
     let ev = json!({ "t": "aviso", "o": o, "estado": r["estado"], "mudou": r["mudou"] });
@@ -55,7 +56,7 @@ async fn mudar_opcao(app: tauri::AppHandle, w: tauri::WebviewWindow, k: Est<'_, 
     Ok(r)
 }
 
-/// Configuração do app.json mais o "iniciar com o Windows", que vem do registro.
+/// Settings from app.json plus "start with Windows", which comes from the registry.
 fn config(a: &bandeja::Ajustes) -> Value {
     let mut v = json!(*a.cfg.lock().unwrap());
     v["iniciar_windows"] = json!(inicio::ligado());
@@ -70,6 +71,7 @@ fn config_mudar(a: tauri::State<'_, bandeja::Ajustes>, chave: String, valor: boo
     match chave.as_str() {
         "fechar_bandeja" => { a.cfg.lock().unwrap().fechar_bandeja = valor; a.salvar(); }
         "iniciar_windows" => { inicio::mudar(valor); }
+        "procurar_atualizacao" => { a.cfg.lock().unwrap().procurar_atualizacao = valor; a.salvar(); }
         _ => {}
     }
     config(&a)
@@ -84,11 +86,26 @@ fn esconder_bandeja(app: tauri::AppHandle) { bandeja::esconder_popup(&app); }
 #[tauri::command]
 fn sair(app: tauri::AppHandle) { app.exit(0); }
 
+#[tauri::command]
+fn versao() -> &'static str { env!("CARGO_PKG_VERSION") }
+
+/// Asks GitHub for the latest release, unless the user turned it off in Settings.
+#[tauri::command]
+async fn atualizacao_verificar(a: tauri::State<'_, bandeja::Ajustes>) -> Result<Value, ()> {
+    if !a.cfg.lock().unwrap().procurar_atualizacao {
+        return Ok(json!({ "atual": env!("CARGO_PKG_VERSION"), "nova": null }));
+    }
+    Ok(bloqueante(atualizacao::verificar).await.unwrap_or(Value::Null))
+}
+
+#[tauri::command]
+fn atualizacao_abrir(url: String) -> bool { atualizacao::abrir(&url) }
+
 fn perfil_atual(k: &K86) -> u8 {
     k.estado()["perfil"].as_u64().unwrap_or(1) as u8
 }
 
-/// Sem saída ligada ainda: começa pela saída padrão do Windows.
+/// No output enabled yet: start with the Windows default output.
 fn garantir_ligadas(kn: &Knob, a: &Audio) {
     if !kn.cfg.lock().unwrap().ligadas.is_empty() { return; }
     let padrao = a.pedir(|c| c.estado().saidas.into_iter().find(|s| s.padrao).map(|s| s.id)).flatten();
@@ -113,7 +130,7 @@ fn audio_estado(a: Est<'_, Audio>) -> Value {
     a.pedir(|c| c.estado()).map(|e| json!(e)).unwrap_or(Value::Null)
 }
 
-/// Escolha de um gesto: grava no teclado só se o código muda (ex.: Windows volume → app).
+/// A gesture choice: writes to the keyboard only if the code changes (e.g. Windows volume → app).
 #[tauri::command]
 async fn knob_mudar(k: Est<'_, K86>, kn: Est<'_, Knob>, campo: String, valor: String) -> Result<Value, ()> {
     let (k, kn) = (k.inner().clone(), kn.inner().clone());
@@ -159,7 +176,7 @@ fn knob_ligar(kn: Est<'_, Knob>, id: String, ligada: bool) -> Value {
     json!({ "ligadas": kn.cfg.lock().unwrap().ligadas })
 }
 
-/// Roda do mouse sobre o desenho do botão: faz a mesma ação que o gesto.
+/// Mouse wheel over the knob drawing: does the same action as the gesture.
 #[tauri::command]
 fn knob_gesto(k: Est<'_, K86>, kn: Est<'_, Knob>, a: Est<'_, Audio>, acao: String, dir: i32) {
     let p = perfil_atual(&k);
@@ -168,12 +185,12 @@ fn knob_gesto(k: Est<'_, K86>, kn: Est<'_, Knob>, a: Est<'_, Audio>, acao: Strin
         let pk = &c.perfis[(p - 1) as usize];
         (pk.passo as i32, c.ligadas.clone(), pk.app.clone())
     };
-    // no volume do Windows, o passo é o do próprio Windows (2%)
+    // for Windows volume, the step is Windows' own (2%)
     let passo = if acao == "windows" { 2 } else { passo };
     kn.acao(&a, &acao, dir.signum() * passo, ligadas, app);
 }
 
-/// "App volume": qual app o giro controla, no perfil atual.
+/// "App volume": which app the turn controls, on the current profile.
 #[tauri::command]
 fn knob_app(k: Est<'_, K86>, kn: Est<'_, Knob>, app: String) -> Value {
     let p = perfil_atual(&k);
@@ -182,9 +199,9 @@ fn knob_app(k: Est<'_, K86>, kn: Est<'_, Knob>, app: String) -> Value {
     json!({ "ok": true, "app": app })
 }
 
-// ---------- Luz ----------
+// ---------- Lighting ----------
 
-/// `qual`: 7 = luz principal, 8 = lateral.
+/// `qual`: 7 = main light, 8 = side strip.
 #[tauri::command]
 async fn luz_mudar(app: tauri::AppHandle, w: tauri::WebviewWindow, k: Est<'_, K86>, qual: u8, luz: teclado::Luz, ler_desenho: Option<bool>) -> Result<Value, ()> {
     let k = k.inner().clone();
@@ -217,7 +234,7 @@ async fn animacao_gravar(app: tauri::AppHandle, w: tauri::WebviewWindow, k: Est<
     Ok(r)
 }
 
-/// A animação mora no app (o teclado não devolve os quadros): animacao.json na pasta do app.
+/// The animation lives in the app (the keyboard does not return the frames): animacao.json in the app folder.
 #[tauri::command]
 fn animacao_ler(app: tauri::AppHandle) -> Value {
     let p = app.path().app_config_dir().unwrap_or_default().join("animacao.json");
@@ -265,7 +282,7 @@ async fn backup_criar(app: tauri::AppHandle, k: Est<'_, K86>, kn: Est<'_, Knob>,
 }
 
 #[tauri::command]
-/// `copia`: guardar o estado atual como "Before restore" antes (o Undo não guarda).
+/// `copia`: save the current state as "Before restore" first (Undo does not save one).
 async fn backup_restaurar(app: tauri::AppHandle, k: Est<'_, K86>, kn: Est<'_, Knob>, id: String, partes: teclado::Partes, copia: bool) -> Result<Value, ()> {
     let (k, kn) = (k.inner().clone(), kn.inner().clone());
     Ok(bloqueante(move || {
@@ -329,7 +346,7 @@ async fn backup_importar(app: tauri::AppHandle) -> Result<Value, ()> {
     }).await.unwrap_or(Value::Null))
 }
 
-// ---------- Tela ----------
+// ---------- Screen ----------
 
 #[tauri::command]
 fn tela_listar(g: tauri::State<'_, tela::Galeria>) -> Value { g.listar() }
@@ -363,15 +380,15 @@ fn tela_mudar(g: tauri::State<'_, tela::Galeria>, id: String, campos: Value) -> 
 #[tauri::command]
 fn tela_apagar(g: tauri::State<'_, tela::Galeria>, id: String) -> bool { g.apagar(&id) }
 
-/// Corpo cru: ver `tela::Envio::ler`.
+/// Raw body: see `tela::Envio::ler`.
 #[tauri::command]
 async fn tela_enviar(k: Est<'_, K86>, request: tauri::ipc::Request<'_>) -> Result<Value, ()> {
-    // normalmente chega cru; se o canal binário falhar, o Tauri reenvia como lista JSON de números
+    // it usually arrives raw; if the binary channel fails, Tauri resends it as a JSON list of numbers
     let corpo: Vec<u8> = match request.body() {
         tauri::ipc::InvokeBody::Raw(b) => b.clone(),
         tauri::ipc::InvokeBody::Json(Value::Array(v)) => v.iter().map(|x| x.as_u64().unwrap_or(0) as u8).collect(),
         tauri::ipc::InvokeBody::Json(Value::Object(m)) => {
-            // Uint8Array serializado como objeto {"0": .., "1": ..}
+            // Uint8Array serialized as an object {"0": .., "1": ..}
             let mut v: Vec<(usize, u8)> = m.iter().filter_map(|(k, x)| Some((k.parse().ok()?, x.as_u64()? as u8))).collect();
             v.sort_by_key(|p| p.0);
             v.into_iter().map(|p| p.1).collect()
@@ -399,7 +416,7 @@ async fn tela_limpar(app: tauri::AppHandle, k: Est<'_, K86>) -> Result<Value, ()
     }).await.unwrap_or(Value::Null))
 }
 
-/// Modo bloqueio: as janelas ficam sabendo da mudança pelo mesmo canal dos avisos do teclado.
+/// Key lock mode: the windows learn about the change through the same channel as the keyboard events.
 fn emissor(app: &tauri::AppHandle) -> bloqueio::Emitir {
     let h = app.clone();
     Arc::new(move |ev: Value| { let _ = h.emit("k86", ev); })
@@ -422,10 +439,33 @@ fn bloqueio_desligar(app: tauri::AppHandle) -> Value {
     r
 }
 
+/// Before 1.0 the app was identified as `br.local.k86`. On the first launch under the new identifier,
+/// copy the old data (settings, backups and screen gallery in %APPDATA%; the window's saved
+/// drawings in the WebView profile in %LOCALAPPDATA%) so nothing seems lost. Runs before any window.
+fn migrar_pastas_antigas() {
+    fn copiar(de: &std::path::Path, para: &std::path::Path) -> std::io::Result<()> {
+        std::fs::create_dir_all(para)?;
+        for e in std::fs::read_dir(de)? {
+            let e = e?;
+            let destino = para.join(e.file_name());
+            if e.file_type()?.is_dir() { copiar(&e.path(), &destino)?; } else { std::fs::copy(e.path(), destino)?; }
+        }
+        Ok(())
+    }
+    for raiz in ["APPDATA", "LOCALAPPDATA"] {
+        let Some(raiz) = std::env::var_os(raiz).map(std::path::PathBuf::from) else { continue };
+        let (antiga, nova) = (raiz.join("br.local.k86"), raiz.join(IDENTIFICADOR));
+        if antiga.is_dir() && !nova.exists() { let _ = copiar(&antiga, &nova); }
+    }
+}
+
+const IDENTIFICADOR: &str = "io.github.p0sseid0n.k86studio";
+
 pub fn run() {
+    migrar_pastas_antigas();
     tauri::Builder::default()
-        // tem que ser o primeiro plugin: abrir o app de novo só traz a janela que já existe,
-        // em vez de subir um segundo processo disputando o teclado pelo HID
+        // must be the first plugin: launching the app again only brings up the existing window,
+        // instead of starting a second process fighting over the keyboard's HID
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.show();
@@ -444,7 +484,7 @@ pub fn run() {
             let ha = h.clone();
             app.manage(Arc::new(Audio::iniciar(move |ev: Value| { let _ = ha.emit("k86", ev); })));
             let k = K86::iniciar(Arc::new(move |ev: Value| {
-                // no modo bloqueio o giro e o aperto do botão não mexem no som (o desenho ainda acompanha)
+                // in key lock mode, turning and pressing the knob don't touch the sound (the drawing still follows)
                 if ev["t"] == "knob" && !bloqueio::ligado() {
                     let p = ev["perfil"].as_u64().unwrap_or(1) as u8;
                     let n = ev["n"].as_u64().unwrap_or(9) as u8;
@@ -458,7 +498,7 @@ pub fn run() {
             app.manage(k);
             bandeja::criar(app.handle())?;
             inicio::conferir_caminho();
-            // aberto pelo Windows ao entrar: fica só na bandeja (a janela começa escondida no tauri.conf.json)
+            // opened by Windows at sign-in: stays in the tray only (the window starts hidden in tauri.conf.json)
             if !inicio::aberto_oculto() {
                 if let Some(w) = app.get_webview_window("main") { let _ = w.show(); let _ = w.set_focus(); }
             }
@@ -471,7 +511,7 @@ pub fn run() {
                     api.prevent_close();
                     let _ = w.hide();
                 } else {
-                    // a janelinha da bandeja, mesmo escondida, manteria o app vivo
+                    // the tray's small window, even hidden, would keep the app alive
                     app.exit(0);
                 }
             }
@@ -480,7 +520,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             estado, trocar_perfil, mudar_opcao, knob_ler, knob_mudar, knob_passo, knob_ligar, knob_gesto, knob_app, audio_estado,
-            config_ler, config_mudar, abrir_app, esconder_bandeja, sair,
+            config_ler, config_mudar, abrir_app, esconder_bandeja, sair, versao, atualizacao_verificar, atualizacao_abrir,
             backup_listar, backup_criar, backup_restaurar, backup_renomear, backup_apagar, backup_exportar, backup_importar,
             tela_listar, tela_importar, tela_arquivo, tela_mudar, tela_apagar, tela_enviar, tela_registrar, tela_limpar,
             bloqueio_estado, bloqueio_ligar, bloqueio_desligar, luz_mudar, musica_ler, musica_saida,

@@ -1,5 +1,5 @@
-// Tabelas em PROTOCOL.md §4 e §5. A simulação dos efeitos (prévia e miniaturas da seção Lighting)
-// é uma aproximação feita a olho: mostra a ideia de cada efeito, não o quadro exato do teclado.
+// Tables in PROTOCOL.md §4 and §5. The effect simulation (Lighting section preview and thumbnails)
+// is an approximation made by eye: it shows the idea of each effect, not the keyboard's exact frame.
 
 const MODOS = {
   1: 'Static', 2: 'Breathing', 3: 'Neon', 4: 'Wave', 5: 'Ripple', 6: 'Starlight', 7: 'Snake', 8: 'Shadow',
@@ -11,7 +11,7 @@ const MODOS = {
 const EFEITO = { 2: 'Respiração', 3: 'Onda', 4: 'Onda', 6: 'Onda', 7: 'Onda', 9: 'Onda', 10: 'Onda', 11: 'Onda', 12: 'Onda',
                  14: 'Onda', 15: 'Onda', 16: 'Onda', 17: 'Onda', 18: 'Onda', 5: 'Ripple', 8: 'Ripple', 19: 'Ripple' };
 
-// nibble baixo da opção: 0–6 paleta, 7 = RGB dos bytes 5–7, 8 = multicolorida
+// low nibble of the option: 0–6 palette, 7 = RGB from bytes 5–7, 8 = multicolor
 const PALETA = [['Red', [239, 68, 68]], ['Yellow', [234, 179, 8]], ['Green', [34, 197, 94]], ['Teal', [20, 184, 166]],
                 ['Light blue', [56, 189, 248]], ['Blue', [37, 99, 235]], ['Purple', [147, 51, 234]]];
 
@@ -40,45 +40,45 @@ export function lerLuz(l) {
   else if (tipo === 7) { rgb = daLed(l.rgb); nome = nomeRgb(rgb); }
   else if (PALETA[tipo]) { [nome, rgb] = PALETA[tipo]; }
   else { rgb = daLed(l.rgb); nome = nomeRgb(rgb); }
-  // desenho e animação por tecla não têm uma cor só: o nome diz qual é, e a amostra fica multicolorida
+  // per-key drawing and animation don't have a single color: the name says which it is, and the swatch is multicolor
   if (l.modo === 13) return { modo: `Drawing ${((l.opcao >> 4) & 3) + 1}`, efeito: 'Fixo', nome: '', rgb: null, brilho: Math.min(4, l.brilho) };
   if (l.modo === 66) return { modo: 'Animation', efeito: 'Onda', nome: '', rgb: null, brilho: Math.min(4, l.brilho) };
   return { modo: MODOS[l.modo] || `Mode ${l.modo}`, efeito: EFEITO[l.modo] || 'Fixo', nome, rgb, brilho: Math.min(4, l.brilho) };
 }
 
-// ---------------- Seção Lighting ----------------
+// ---------------- Lighting section ----------------
 
-// ---------- cor na tela × cor no LED ----------
-// O LED não tem a correção de brilho (gama) do monitor: um 68 de 255, escuro na tela, acende o LED a ~27%
-// e mistura branco na cor. Por isso o que vai em RGB para o teclado passa por paraLed, e o que volta dele por daLed.
-// led: o RGB que as amostras mandam quando o envio é em RGB (música, lateral, desenhos). Provisório: são
-// suposições para chegar perto da cor de fábrica (nibble), que nunca teve o RGB medido. Conferido a olho em
-// 03/12/2026: o vermelho 255,0,0 na Music e no desenho fica igual ao vermelho de fábrica do Static. As outras, não.
+// ---------- color on screen × color on the LED ----------
+// The LED has no brightness correction (gamma) like a monitor: a 68 out of 255, dark on screen, lights the LED at ~27%
+// and mixes white into the color. That is why RGB going to the keyboard goes through paraLed, and what comes back through daLed.
+// led: the RGB the swatches send when sending in RGB (music, side strip, drawings). Provisional: these are
+// guesses to get close to the factory color (nibble), whose RGB was never measured. Checked by eye on
+// 2026-12-03: red 255,0,0 in Music and in the drawing matches the factory red of Static. The others don't.
 const LED = [[255, 0, 0], [255, 150, 0], [0, 255, 0], [0, 255, 150], [0, 160, 255], [0, 0, 255], [150, 0, 255]];
 const GAMA = 2.2;
 
-// cores da amostra: as 7 de fábrica do teclado (mesma ordem do nibble) e o branco do estado do usuário
+// swatch colors: the keyboard's 7 factory colors (same order as the nibble) and the user's white
 export const CORES = [...PALETA.map(([nome, rgb], i) => ({ nome, rgb, led: LED[i], nibble: i })),
                       { nome: 'White', rgb: [255, 255, 255], led: [255, 255, 255], nibble: null }];
 
 const mesma = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
-// cor da tela → RGB do LED: amostra conhecida vai com o valor dela; o resto, com gama
+// screen color → LED RGB: a known swatch goes with its value; the rest, with gamma
 export function paraLed(rgb) {
   const c = CORES.find(c => mesma(c.rgb, rgb));
   return c ? [...c.led] : rgb.map(v => Math.round(255 * Math.pow(v / 255, GAMA)));
 }
-// RGB do LED → cor da tela (o inverso)
-// O firmware rebaixa o cinza/branco (R = G = B) acima de B4 para B4 B4 B4 (PROTOCOL.md §4): esse é o branco
-// mais forte que o teclado acende, então aparece como White
+// LED RGB → screen color (the inverse)
+// The firmware lowers gray/white (R = G = B) above B4 to B4 B4 B4 (PROTOCOL.md §4): that is the brightest
+// white the keyboard lights, so it shows as White
 export function daLed(rgb) {
   if (rgb[0] === rgb[1] && rgb[1] === rgb[2] && rgb[0] >= 0xB4) return [255, 255, 255];
   const c = CORES.find(c => mesma(c.led, rgb));
   return c ? [...c.rgb] : rgb.map(v => Math.round(255 * Math.pow(v / 255, 1 / GAMA)));
 }
 
-// cor: aceita cor; vel: tem velocidade; dir: direções (nibble alto); reage: precisa de tecla apertada
+// cor: accepts a color; vel: has speed; dir: directions (high nibble); reage: needs a key press
 export const EFEITOS = [
-  // o K86 não tem modo desligado: "Off" é o brilho 0 no efeito atual (PROTOCOL.md §4)
+  // the K86 has no off mode: "Off" is brightness 0 on the current effect (PROTOCOL.md §4)
   { m: 'off', nome: 'Off', desligado: true },
   { m: 1, nome: 'Static', cor: true },
   { m: 2, nome: 'Breathing', cor: true, vel: true },
@@ -94,20 +94,20 @@ export const EFEITOS = [
   { m: 12, nome: 'Line wave', cor: true, vel: true, dir: ['Right', 'Left'] },
   { m: 14, nome: 'Laser', cor: true, vel: true, reage: true },
   { m: 15, nome: 'Circle wave', cor: true, vel: true, dir: ['Counterclockwise', 'Clockwise'] },
-  { m: 16, nome: 'Dazzle', cor: true, vel: true },   // o app oficial grava cor (7) ou multicolorida (8) no Dazzle
+  { m: 16, nome: 'Dazzle', cor: true, vel: true },   // the official app writes color (7) or multicolor (8) on Dazzle
   { m: 17, nome: 'Rain', cor: true, vel: true },
   { m: 18, nome: 'Meteor', cor: true, vel: true },
   { m: 19, nome: 'Fade on press', cor: true, vel: true, reage: true },
   { m: 20, nome: 'Music', cor: true, musica: true },
-  // desenhos (modo 13) e animação por tecla (modo 66) juntos num item: o que a pessoa pinta, não efeito pronto
+  // drawings (mode 13) and per-key animation (mode 66) together in one item: what the user paints, not a ready-made effect
   { m: 'custom', nome: 'Custom', custom: true },
 ];
 export const efeitoDe = m => EFEITOS.find(e => e.m === (m === 22 ? 20 : m === 13 || m === 66 ? 'custom' : m));
 
-// estilos da música (nibble alto): PROTOCOL.md §6
+// music styles (high nibble): PROTOCOL.md §6
 export const ESTILOS = ['Standing', 'Falling', 'Crossed'];
 
-// luz lateral, cmd 8 (PROTOCOL.md §5): a velocidade é direta (4 = mais rápida)
+// side strip, cmd 8 (PROTOCOL.md §5): speed is direct (4 = fastest)
 export const LATERAIS = [
   { m: 0, nome: 'Off' },
   { m: 1, nome: 'Static', cor: true },
@@ -118,16 +118,16 @@ export const LATERAIS = [
 ];
 export const lateralDe = m => LATERAIS.find(e => e.m === m);
 
-// a velocidade da luz principal vai ao contrário: 0 = mais rápida. Provisório: a ordem real ainda
-// não foi medida (PROTOCOL.md §4, teste vel_rampa.py); por ora vale 4 − velocidade, de 0 a 4.
+// the main light's speed is reversed: 0 = fastest. Provisional: the real order has not
+// been measured yet (PROTOCOL.md §4, vel_rampa.py test); for now it is 4 − speed, from 0 to 4.
 export const velTela = bruta => 4 - Math.min(4, bruta);
 export const velBruta = tela => 4 - tela;
 
-// paleta da lateral pelo Fn + V (nibble 0–6), aproximada: PROTOCOL.md §5
+// side strip palette through Fn + V (nibble 0–6), approximate: PROTOCOL.md §5
 const PALETA_LATERAL = [[239, 68, 68], [249, 115, 22], [234, 179, 8], [34, 197, 94], [6, 182, 212], [37, 99, 235], [217, 70, 239]];
 
-// cor da luz: [r,g,b] ou null (multicolorida); nibble de paleta vira o RGB da amostra.
-// Música: nibble 4 = cor escolhida, 0 = multicolorida (PROTOCOL.md §6).
+// light color: [r,g,b] or null (multicolor); a palette nibble becomes the swatch's RGB.
+// Music: nibble 4 = chosen color, 0 = multicolor (PROTOCOL.md §6).
 export function corDe(l, lateral = false) {
   const t = l.opcao & 15;
   if (t === 8) return null;
@@ -139,18 +139,18 @@ export function corDe(l, lateral = false) {
 
 export function hueRgb(h) { const f = n => { const k = (n + h/30) % 12; return Math.round(255 * (.5 - .5*Math.max(-1, Math.min(k-3, 9-k, 1)))); }; return [f(0), f(8), f(4)]; }
 
-// número pseudoaleatório estável por chave
+// stable pseudo-random number per key
 function rnd(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
 const VEL = [.35, .55, .8, 1.1, 1.5];
 const sino = (d, l) => Math.exp(-(d * d) / (2 * l * l));
 
-// Cena da luz principal. cfg: { m, vel (0–4 da tela), dir, rgb (null = multicolorida), brilho (0–4),
-// desenho ({ código: [r,g,b] }), barras (32 de 0 a 6) }. toques(): [{ x, y, code, t0 }] em segundos.
-// Devolve cor(k, t) → [r, g, b, a], com k = { x, y (0–1), code, i, fila (0–5) }.
-// as duas cenas do que está no teclado agora (teclas e lateral), como a prévia da Lighting monta;
-// a Home usa para pintar o desenho dela com as mesmas cores
+// Main light scene. cfg: { m, vel (0–4 on screen), dir, rgb (null = multicolor), brilho (0–4),
+// desenho ({ code: [r,g,b] }), barras (32 from 0 to 6) }. toques(): [{ x, y, code, t0 }] in seconds.
+// Returns cor(k, t) → [r, g, b, a], with k = { x, y (0–1), code, i, fila (0–5) }.
+// the two scenes of what is on the keyboard now (keys and side strip), as the Lighting preview builds them;
+// Home uses them to paint its drawing with the same colors
 export function cenasAgora(luz, lat, L, toques = () => []) {
-  const lateralApagada = [20, 21, 22].includes(luz.modo); // música e cor da tela apagam a lateral (PROTOCOL.md §5)
+  const lateralApagada = [20, 21, 22].includes(luz.modo); // music and screen color turn the side strip off (PROTOCOL.md §5)
   return {
     teclas: cena({ m: luz.modo, vel: velTela(luz.vel), dir: luz.opcao >> 4, rgb: corDe(luz), brilho: luz.brilho,
                    desenho: L.desenhos[(luz.opcao >> 4) & 3], anim: L.anim, get barras() { return L.barras; } }, toques),
@@ -214,14 +214,14 @@ export function cena(cfg, toques = () => []) {
         const p = ((T * .45) % 1.2) - .1, px = dir === 1 ? 1 - p : p;
         return [c(T * 60), .08 + sino(x - px, .04)];
       }
-      case 13: { const v = cfg.desenho?.[k.code]; return v ? [daLed(v), v[0] + v[1] + v[2] > 0 ? 1 : 0] : [[148, 163, 184], .25]; } // L.desenhos guarda o RGB do LED; preto = tecla apagada
+      case 13: { const v = cfg.desenho?.[k.code]; return v ? [daLed(v), v[0] + v[1] + v[2] > 0 ? 1 : 0] : [[148, 163, 184], .25]; } // L.desenhos stores the LED RGB; black = key off
       case 15: {
         const a = Math.atan2((y - .5) * .4, x - .5) / (2 * Math.PI) + .5, p = a + (dir === 1 ? -T * .3 : T * .3);
         const f = ((p % 1) + 1) % 1;
         return multi ? [c(p * 360), 1] : [cfg.rgb, .15 + .85 * f * f * f];
       }
       case 16: {
-        // cada tecla troca de cor (multicolorida) ou de intensidade (uma cor) aos saltos
+        // each key changes color (multicolor) or intensity (one color) in jumps
         const r = rnd(k.i + Math.floor(T * 2) * 131);
         return multi ? [hueRgb(r * 360), 1] : [cfg.rgb, .15 + .85 * r];
       }
@@ -238,7 +238,7 @@ export function cena(cfg, toques = () => []) {
         return [c(x * 300), 5 - k.fila < b ? 1 : 0];
       }
       case 66: {
-        // a animação guardada no app (RGB do LED, como o animacao.json); sem ela, cores soltas
+        // the animation saved in the app (LED RGB, like animacao.json); without it, random colors
         const q = cfg.anim?.quadros;
         if (!q?.length) return [hueRgb(rnd(k.i * 3 + Math.floor(t * 2)) * 360), .9];
         const v = q[Math.floor(t * 100 / (cfg.anim.pausa || 50)) % q.length]?.[k.code];
@@ -250,7 +250,7 @@ export function cena(cfg, toques = () => []) {
   return (k, t) => { const [rgb, a] = efeito(k, t); return [rgb[0], rgb[1], rgb[2], Math.max(0, Math.min(1, a)) * brilho]; };
 }
 
-// Cena da luz lateral: cor(s, t) com s = 0 (atrás) … 1 (frente).
+// Side strip scene: cor(s, t) with s = 0 (back) … 1 (front).
 export function cenaLateral(cfg) {
   const sp = VEL[cfg.vel ?? 2] ?? .8, multi = !cfg.rgb, ligada = cfg.m > 0 && (cfg.brilho ?? 4) > 0;
   const c = h => (multi ? hueRgb(((h % 360) + 360) % 360) : cfg.rgb);
@@ -270,7 +270,7 @@ export function cenaLateral(cfg) {
   };
 }
 
-// Um só relógio para todas as animações da seção: ~30 quadros por segundo, parado quando nada desenha.
+// A single clock for all of the section's animations: ~30 frames per second, stopped when nothing draws.
 const desenhos = new Set();
 let raf = 0, ultimo = 0;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -280,7 +280,7 @@ function tique(ms) {
   ultimo = ms;
   for (const f of desenhos) f(ms / 1000);
 }
-// com reduced motion, desenha uma vez num instante fixo e não anima
+// with reduced motion, draws once at a fixed instant and does not animate
 export function animar(f) {
   if (reduce) { f(1.2); return { parar() {}, agora() { f(1.2); } }; }
   desenhos.add(f);

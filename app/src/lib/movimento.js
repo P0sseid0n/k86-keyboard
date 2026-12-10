@@ -1,11 +1,11 @@
-// Transições do Svelte com a mesma curva do --ease do app.css.
-// Elas rodam por Web Animations, então a regra global de prefers-reduced-motion
-// do CSS não as alcança: aqui a duração vira 0 quando o sistema pede menos movimento.
+// Svelte transitions with the same curve as --ease in app.css.
+// They run through Web Animations, so the global prefers-reduced-motion rule
+// in the CSS does not reach them: here the duration becomes 0 when the system asks for less motion.
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const dur = ms => (reduce ? 0 : ms);
 
-// cubic-bezier(.2, .8, .2, 1), igual ao --ease
+// cubic-bezier(.2, .8, .2, 1), same as --ease
 function bezier(x1, y1, x2, y2) {
   const a = (p1, p2) => 1 - 3 * p2 + 3 * p1, b = (p1, p2) => 3 * p2 - 6 * p1, c = p1 => 3 * p1;
   const em = (t, p1, p2) => ((a(p1, p2) * t + b(p1, p2)) * t + c(p1)) * t;
@@ -23,12 +23,12 @@ function bezier(x1, y1, x2, y2) {
 }
 export const ease = bezier(.2, .8, .2, 1);
 
-// entra deslizando um pouco na vertical (troca galeria ↔ editor, como o .page)
+// enters sliding a little vertically (gallery ↔ editor switch, like .page)
 export function surgir(node, { y = 14, duration = 280 } = {}) {
   return { duration: dur(duration), easing: ease, css: (t, u) => `opacity: ${t}; transform: translateY(${u * y}px)` };
 }
 
-// abre/recolhe a altura com fade (como o .reveal, para blocos com {#if})
+// opens/collapses the height with a fade (like .reveal, for blocks with {#if})
 export function abrir(node, { duration = 300 } = {}) {
   const s = getComputedStyle(node);
   const h = parseFloat(s.height);
@@ -42,15 +42,15 @@ export function abrir(node, { duration = 300 } = {}) {
   };
 }
 
-// item de grade que chega: de scale(.97) e transparente
+// incoming grid item: from scale(.97) and transparent
 export function chegar(node, { duration = 220 } = {}) {
   return { duration: dur(duration), easing: ease, css: (t, u) => `opacity: ${t}; transform: scale(${1 - u * 0.03})` };
 }
 
 export const flipDur = dur(250);
 
-// para blocos que só se escondem com class:hidden (não saem do DOM): reaparece como o surgir.
-// Chame logo depois de o bloco voltar a aparecer.
+// for blocks that are only hidden with class:hidden (they don't leave the DOM): reappears like surgir.
+// Call right after the block becomes visible again.
 export function voltar(node, { y = -14, duration = 280 } = {}) {
   if (!node || reduce) return;
   node.animate([{ opacity: 0, transform: `translateY(${y}px)` }, { opacity: 1, transform: 'none' }],

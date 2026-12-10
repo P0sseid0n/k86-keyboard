@@ -2,10 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Régua: .deslop/recipes.md */
+/* Spacing and type scale shared by every screen */
 html, body { height: 100%; }
 body { font-family: Inter, system-ui, sans-serif; overflow: hidden; }
-/* barra de rolagem das páginas: fina, sem trilho, polegar arredondado */
+/* page scrollbar: thin, no track, rounded thumb */
 ::-webkit-scrollbar { width: 14px; height: 14px; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
 ::-webkit-scrollbar-thumb { background: rgba(15,23,42,.22); border-radius: 999px; border: 4px solid transparent; background-clip: padding-box; min-height: 40px; }
@@ -20,7 +20,7 @@ body { font-family: Inter, system-ui, sans-serif; overflow: hidden; }
 .sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 999px; background: #64748b; transition: transform .28s var(--spring), background .2s var(--ease), width .15s var(--ease); }
 .sw:active::after { width: 20px; }
 
-/* caixa de marcar (Knob, Backup) */
+/* checkbox (Knob, Backup) */
 .cb { appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin: 0; border: 2px solid #64748b; border-radius: 5px; background: #fff; display: grid; place-content: center; cursor: pointer; transition: background .2s var(--ease), border-color .2s var(--ease); }
 .cb::after { content: ''; width: 10px; height: 6px; border: 2px solid #fff; border-top: 0; border-right: 0; transform: translateY(-1px) rotate(-45deg) scale(0); transition: transform .22s var(--spring); }
 .cb:checked { background: #020617; border-color: #020617; }
@@ -29,7 +29,7 @@ body { font-family: Inter, system-ui, sans-serif; overflow: hidden; }
 .cb:disabled { cursor: not-allowed; }
 
 
-/* indicador de envio dentro do botão que disparou (Tela, Backup): à direita, sem empurrar o rótulo */
+/* send indicator inside the button that triggered it (Screen, Backup): on the right, without pushing the label */
 .btn.com-ack { padding-left: 40px; padding-right: 40px; }
 .btn-ack { position: absolute; right: 14px; top: 50%; margin-top: -8px; display: flex; pointer-events: none; }
 .btn.pri .ack, .btn.danger .ack { stroke: #f8fafc; }
@@ -47,7 +47,7 @@ body { font-family: Inter, system-ui, sans-serif; overflow: hidden; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes shake { 25% { transform: translateX(-2px) } 75% { transform: translateX(2px) } }
 
-/* rótulos dos desenhos (teclas, LEDs) não se selecionam ao clicar ou arrastar */
+/* drawing labels (keys, LEDs) are not selected when clicking or dragging */
 svg text { user-select: none; -webkit-user-select: none; }
 .key { transition: transform .09s var(--ease); transform-box: fill-box; transform-origin: center; }
 .key.down { transform: translateY(2px) scale(.96); }
@@ -104,10 +104,10 @@ svg text { user-select: none; -webkit-user-select: none; }
 .pkt { width: 6px; height: 6px; border-radius: 99px; background: #f8fafc; opacity: 0; transform: scale(.4); transition: opacity .35s var(--ease), transform .35s var(--ease); }
 .pkt.on { opacity: 1; transform: none; transition-duration: .06s; }
 
-/* teclado em rascunho (camera.js), por trás de Keys e Macros: as formas só em contorno tracejado */
+/* sketch keyboard (camera.js), behind Keys and Macros: shapes as dashed outlines only */
 .rascunho * { fill: none !important; stroke: #020617 !important; stroke-dasharray: 3 3; }
 .rascunho text, .rascunho image, .rascunho title, .rascunho [fill="transparent"] { display: none; }
-/* isolate: o teclado que fica por trás da Screen e do Knob (z-index -1, camera.js) não sai da página */
+/* isolate: the keyboard that sits behind Screen and Knob (z-index -1, camera.js) does not leave the page */
 .page { isolation: isolate; transition: opacity .26s var(--ease), transform .3s var(--ease); }
 .page.out-up { opacity: 0; transform: translateY(-14px); }
 .page.out-down { opacity: 0; transform: translateY(14px); }

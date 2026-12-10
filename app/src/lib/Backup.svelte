@@ -10,18 +10,18 @@
 
   let lista = $state([]);
   let desenhos = $state(false);
-  let aberto = $state(null);               // id da linha com a restauração aberta
+  let aberto = $state(null);               // id of the row with the restore panel open
   let partes = $state({ luz: true, teclas: true, macros: true, opcoes: true });
   let fazendo = $state(null);              // 'backup' | 'restore' | null
-  let restaurando = $state(null);          // id em restauração
+  let restaurando = $state(null);          // id being restored
   let aviso = $state(null);                // { texto, desfazer?: fn, erro?: bool }
   let menu = $state(null), menuTeclado = $state(false);
   let editando = $state(null), nomeNovo = $state('');
-  let apagado = null;                      // { b, t } enquanto dá para desfazer
+  let apagado = null;                      // { b, t } while it can still be undone
   let campo = $state();
-  let desfazendoAgora = $state(false);     // o Undo roda sem o painel aberto: o andamento vai na linha de aviso
+  let desfazendoAgora = $state(false);     // Undo runs without the panel open: the progress goes on the notice line
 
-  // ---------- texto ----------
+  // ---------- text ----------
   const ano = new Date().getFullYear();
   function quando(ms) {
     const d = new Date(ms);
@@ -38,7 +38,7 @@
     if (b.desenhos) v.push('Color drawings');
     return v.join(' · ');
   }
-  // ícones das partes: os mesmos da barra lateral (Options não tem seção, ganhou um interruptor)
+  // part icons: the same as the sidebar's (Options has no section, so it got a switch)
   const ICONE_PARTE = {
     luz: '<circle cx="10" cy="10" r="3.2"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4"/>',
     teclas: '<rect x="3" y="3" width="14" height="14" rx="2.5"/><path d="M3 13.5h14M8 7.5h4"/>',
@@ -60,16 +60,16 @@
   });
 
   const pct = $derived(ui.prog ? Math.round(ui.prog.p * 100) : 0);
-  // no Undo, ler o estado atual e gravar viram uma barra só: metade cada
+  // on Undo, reading the current state and writing become a single bar: half each
   const pctUndo = $derived(ui.prog ? Math.round((ui.prog.acao === 'restore' ? 50 : 0) + ui.prog.p * 50) : 0);
   const rotuloBackup = $derived(fazendo === 'backup' ? `Backing up… ${pct}%` : 'Back up now');
   const rotuloRestore = $derived(`Restore ${nPartes} ${nPartes === 1 ? 'part' : 'parts'}`);
   const rotuloRestaurando = $derived(ui.prog?.acao === 'restore' ? `Restoring… ${pct}%` : `Saving current setup… ${pct}%`);
 
-  // o backup mais novo feito pela pessoa é o que o aviso de reset oferece
+  // the newest backup made by the user is the one the reset notice offers
   const ultimo = $derived(lista.find(b => !b.auto) ?? null);
 
-  // ---------- ações ----------
+  // ---------- actions ----------
   async function carregar() { lista = await invoke('backup_listar').catch(() => []); }
 
   function avisar(texto, extra = {}) { aviso = { texto, ...extra }; }
@@ -85,7 +85,7 @@
     ocupar(null);
     const fase = r?.ok ? 'ok' : 'fail';
     ack.backup = { fase, show: true, t: setTimeout(() => (ack.backup = { fase, show: false }), 1500) };
-    // a linha nova na lista e o check do botão já confirmam
+    // the new row in the list and the button's check already confirm it
     if (r?.ok) { pedirOnda('sobe'); await carregar(); }
     else avisar(r?.erro ?? 'The keyboard didn’t respond, so nothing was saved.', { erro: true });
   }
@@ -120,7 +120,7 @@
     }
   }
 
-  // ---------- menu ⋯ ----------
+  // ---------- ⋯ menu ----------
   async function abrirMenu(id, porTecla) {
     menu = menu === id ? null : id; menuTeclado = porTecla;
     if (menu) { await tick(); document.querySelector(`#m-${id} [role=menuitem]`)?.focus(); }
@@ -173,7 +173,7 @@
     else avisar(r?.erro ?? 'Couldn’t open the file.', { erro: true });
   }
 
-  // apagar some na hora e só vai ao disco depois de 10 s, para dar tempo de desfazer
+  // delete disappears at once and only goes to disk after 10 s, to leave time to undo
   const PRAZO = 10000;
   let pausado = $state(false);
   function confirmarApagar() {
@@ -203,7 +203,7 @@
     pausado = false; apagado.inicio = performance.now();
     apagado.t = setTimeout(expirar, apagado.resta);
   }
-  // ponteiro ou foco na linha do aviso seguram o prazo (WCAG 2.2.1)
+  // pointer or focus on the notice line hold the timer (WCAG 2.2.1)
   function pausar() {
     if (!apagado || pausado) return;
     clearTimeout(apagado.t); pausado = true;
@@ -231,7 +231,7 @@
 </script>
 
 <div class="mx-auto flex w-full max-w-[720px] flex-col gap-8 pt-6">
-  <!-- Reset de fábrica avisado pelo teclado -->
+  <!-- Factory reset reported by the keyboard -->
   <div class="reveal" class:on={ui.reset && ultimo}><div>
     <div class="flex items-center justify-between gap-4 rounded-lg border-2 border-slate-950 bg-white px-4 py-3" role="status">
       <p class="text-[15px]">The keyboard was reset to factory settings. Lighting and debounce changed, and the color drawings were erased.</p>
@@ -242,7 +242,7 @@
     </div>
   </div></div>
 
-  <!-- Salvar -->
+  <!-- Save -->
   <section class="flex flex-col gap-3" aria-label="New backup">
     <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
       <button type="button" class="btn pri com-ack tabular min-w-[200px]" disabled={off || !!fazendo} onclick={fazerBackup}
@@ -259,7 +259,7 @@
     <p id="bkDesenhos" class="-mt-2 text-[13px] text-slate-600" class:invisible={!desenhos}>The keyboard lights flash for about 5 seconds while the drawings are read.</p>
   </section>
 
-  <!-- Lista -->
+  <!-- List -->
   <section aria-labelledby="bkLista">
     <div class="mb-2 flex items-baseline justify-between">
       <h2 id="bkLista" class="text-[15px] font-semibold">Saved backups</h2>
@@ -369,7 +369,7 @@
   .lnk.ic { display: inline-flex; align-items: center; gap: 6px; }
   .lnk.ic svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
-  /* linha da lista; aberta, ganha um fundo claro que vai além da coluna, como as linhas do Knob */
+  /* list row; when open, it gets a light background that extends past the column, like the Knob rows */
   .item { position: relative; }
   .item + .item { border-top: 1px solid #e2e8f0; }
   .item::before { content: ''; position: absolute; inset: 0 -12px; border-radius: 10px; background: rgba(255,255,255,.75); box-shadow: 0 0 0 1px #e2e8f0;
@@ -387,7 +387,7 @@
   .dots:disabled { color: #cbd5e1; }
   .dots svg { width: 16px; height: 16px; fill: currentColor; }
 
-  /* menu flutuante: a mesma receita da lista de escolha (Pick) */
+  /* floating menu: the same recipe as the choice list (Pick) */
   .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 160px; padding: 4px; display: flex; flex-direction: column;
           background: #fff; border: 1px solid #e2e8f0; border-radius: 10px;
           box-shadow: 0 12px 32px -8px rgba(15,23,42,.18), 0 2px 6px -2px rgba(15,23,42,.08);
@@ -401,7 +401,7 @@
   .menu.kb button:focus-visible { box-shadow: inset 0 0 0 2px #020617; }
   .menu hr { border: 0; border-top: 1px solid #e2e8f0; margin: 4px 2px; }
 
-  /* perigo: única cor fora do slate além da luz do LED; só em ação que apaga ou sobrescreve (red-700, 6,5:1) */
+  /* danger: the only non-slate color besides the LED light; only on actions that delete or overwrite (red-700, 6.5:1) */
   .menu .perigo { color: #b91c1c; }
   .menu .perigo:hover, .menu .perigo:focus { background: #fef2f2; }
   .menu.kb .perigo:focus-visible { box-shadow: inset 0 0 0 2px #b91c1c; }
@@ -411,7 +411,7 @@
   .alerta { display: flex; align-items: flex-start; gap: 6px; color: #b91c1c; }
   .alerta svg { margin-top: 2px; }
 
-  /* tempo que resta para desfazer o Delete; para com o ponteiro em cima */
+  /* time left to undo the Delete; pauses with the pointer over it */
   .prazo { width: 64px; height: 3px; border-radius: 2px; background: #e2e8f0; overflow: hidden; flex: none; }
   .prazo i { display: block; height: 100%; background: #020617; transform-origin: left; animation: prazo var(--prazo) linear forwards; }
   .prazo.parado i { animation-play-state: paused; }

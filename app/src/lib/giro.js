@@ -1,8 +1,8 @@
-// Giro do knob desenhado (seção Knob e tela inicial). Uma mola persegue o ângulo final: giros rápidos
-// só empurram o alvo para frente, e o desenho anda contínuo, sem recomeçar a animação a cada passo
-// (com transição CSS, cada passo novo reiniciava a curva e o desenho andava aos saltos).
+// Turning of the drawn knob (Knob section and Home). A spring chases the final angle: fast turns
+// only push the target forward, and the drawing moves continuously, without restarting the animation at each step
+// (with a CSS transition, each new step restarted the curve and the drawing moved in jumps).
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const W = 26, Z = .72, SUB = 1 / 240; // rigidez (rad/s), amortecimento (<1: passa um pouco e volta), passo de cálculo (s)
+const W = 26, Z = .72, SUB = 1 / 240; // stiffness (rad/s), damping (<1: overshoots a little and comes back), calculation step (s)
 
 export function criarGiro(aplicar) {
   let alvo = 0, x = 0, v = 0, raf = 0, antes = 0;

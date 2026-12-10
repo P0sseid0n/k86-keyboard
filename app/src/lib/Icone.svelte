@@ -1,6 +1,6 @@
 <script>
-  // Ícones de estado, traço de 1,6 em 20×20, na cor do texto.
-  // som: as ondas acompanham o volume (0, 1 ou 2) e viram um X no mudo, com transição.
+  // Status icons, 1.6 stroke on 20×20, in the text color.
+  // som: the waves follow the volume (0, 1 or 2) and turn into an X when muted, with a transition.
   let { nome, vol = null, mudo = false, classe = '' } = $props();
   const ondas = $derived(mudo || vol === null ? 0 : vol === 0 ? 0 : vol < 50 ? 1 : 2);
 </script>
