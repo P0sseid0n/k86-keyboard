@@ -11,6 +11,7 @@
   import Janela from './lib/Janela.svelte';
   import Ajustes from './lib/Ajustes.svelte';
   import { A } from './lib/ajustes.svelte.js';
+  import { voar, pousar, pedirOnda } from './lib/camera.js';
 
   const SECOES = [
     ['inicio', 'Home', '<path d="M3 9.5L10 3.5l7 6V16a1 1 0 0 1-1 1h-3.5v-4.5h-5V17H4a1 1 0 0 1-1-1z"/>'],
@@ -27,11 +28,13 @@
   let app = $state(), spill = $state(), pronto = $state(false);
   let atual = $state('inicio'), outra = $state('');
   let links = $state([]), indY = $state(0);
-  let pgInicio, pgKnob, pgBackup, pgTela, pgLuz, pgOutra;
+  let main, pgInicio, pgKnob, pgBackup, pgTela, pgLuz, pgOutra;
   const PROPRIAS = ['inicio', 'knob', 'backup', 'tela', 'luz'];
   const pagina = sec => (sec === 'inicio' ? pgInicio : sec === 'knob' ? pgKnob : sec === 'backup' ? pgBackup : sec === 'tela' ? pgTela : sec === 'luz' ? pgLuz : pgOutra);
 
   const off = $derived(S.conn === 'off');
+  // teclado resetado: no Backup, as teclas do retrato apagam e acendem uma a uma (a cada vez que se entra lá)
+  $effect(() => { if (ui.reset && atual === 'backup') pedirOnda('apaga'); });
 
   onMount(async () => {
     pronto = true;
@@ -52,12 +55,24 @@
     atual = sec; moverIndicador();
     if (!PROPRIAS.includes(sec)) outra = NOMES[sec];
     const mostra = pagina(sec), esconde = pagina(de);
-    if (mostra === esconde) return;
+    pousar();
+    // Keys e Macros dividem a mesma página: só a câmera desliza
+    if (mostra === esconde) {
+      mostra.style.transition = 'none';
+      if (!voar({ de, para: sec, esconde, mostra, ref: pgInicio.querySelector('#kb'), main })) mostra.style.transition = '';
+      return;
+    }
+    // a página que entra é medida já no lugar (sem o out-*) para a câmera saber onde ela termina
+    mostra.style.transition = 'none'; mostra.classList.remove('out-up', 'out-down');
+    const voou = voar({ de, para: sec, esconde, mostra, ref: pgInicio.querySelector('#kb'), main });
     esconde.classList.remove('out-up', 'out-down'); esconde.classList.add(sai, 'pointer-events-none');
     esconde.setAttribute('inert', '');
-    mostra.style.transition = 'none'; mostra.classList.remove('out-up', 'out-down'); mostra.classList.add(entra);
-    void mostra.offsetWidth;
-    mostra.style.transition = ''; mostra.classList.remove('out-up', 'out-down', 'pointer-events-none');
+    if (!voou) {
+      mostra.classList.add(entra);
+      void mostra.offsetWidth;
+      mostra.style.transition = '';
+    }
+    mostra.classList.remove('out-up', 'out-down', 'pointer-events-none');
     mostra.removeAttribute('inert');
   }
 </script>
@@ -96,14 +111,14 @@
     </aside>
   </div>
 
-  <main class="relative flex-1 overflow-hidden">
+  <main bind:this={main} class="relative flex-1 overflow-hidden">
     <div data-tauri-drag-region class="absolute inset-x-0 top-0 z-10 flex h-9 justify-end">
       <Ajustes />
       <Janela />
     </div>
     <div bind:this={pgInicio} class="page absolute inset-0 overflow-y-auto">
-      <div class="mx-auto flex max-w-[1180px] flex-col gap-7 px-12 pb-8 pt-10">
-        {#if pronto}<Inicio {spill} {app} {irPara} />{/if}
+      <div class="mx-auto flex min-h-full max-w-[1180px] flex-col gap-7 px-12 pb-3 pt-10">
+        {#if pronto}<Inicio {spill} {app} {irPara} ativa={atual === 'inicio'} />{/if}
       </div>
     </div>
 
@@ -128,7 +143,11 @@
 
     <div bind:this={pgBackup} class="page out-down pointer-events-none absolute inset-0 overflow-y-auto" inert>
       <div class="flex flex-col px-12 pb-10 pt-10">
-        <h1 class="text-[20px] font-semibold">Backup</h1>
+        <!-- à direita do título, o lugar onde o teclado (camera.js) pousa: o retrato do que vai ser salvo -->
+        <div class="flex items-start justify-between gap-6">
+          <h1 class="text-[20px] font-semibold">Backup</h1>
+          <div class="kb-backup h-[136px] w-[380px] flex-none" aria-hidden="true"></div>
+        </div>
         {#if pronto}<Backup />{/if}
       </div>
     </div>

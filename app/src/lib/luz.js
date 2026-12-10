@@ -147,6 +147,17 @@ const sino = (d, l) => Math.exp(-(d * d) / (2 * l * l));
 // Cena da luz principal. cfg: { m, vel (0–4 da tela), dir, rgb (null = multicolorida), brilho (0–4),
 // desenho ({ código: [r,g,b] }), barras (32 de 0 a 6) }. toques(): [{ x, y, code, t0 }] em segundos.
 // Devolve cor(k, t) → [r, g, b, a], com k = { x, y (0–1), code, i, fila (0–5) }.
+// as duas cenas do que está no teclado agora (teclas e lateral), como a prévia da Lighting monta;
+// a Home usa para pintar o desenho dela com as mesmas cores
+export function cenasAgora(luz, lat, L, toques = () => []) {
+  const lateralApagada = [20, 21, 22].includes(luz.modo); // música e cor da tela apagam a lateral (PROTOCOL.md §5)
+  return {
+    teclas: cena({ m: luz.modo, vel: velTela(luz.vel), dir: luz.opcao >> 4, rgb: corDe(luz), brilho: luz.brilho,
+                   desenho: L.desenhos[(luz.opcao >> 4) & 3], anim: L.anim, get barras() { return L.barras; } }, toques),
+    lateral: cenaLateral({ m: lateralApagada ? 0 : lat.modo, vel: Math.min(4, lat.vel), dir: lat.opcao >> 4, rgb: corDe(lat, true), brilho: lat.brilho }),
+  };
+}
+
 export function cena(cfg, toques = () => []) {
   const sp = VEL[cfg.vel ?? 2] ?? .8, multi = !cfg.rgb, dir = cfg.dir ?? 0;
   const brilho = Math.pow((cfg.brilho ?? 4) / 4, .8);

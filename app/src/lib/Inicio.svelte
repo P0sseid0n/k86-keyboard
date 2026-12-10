@@ -1,27 +1,33 @@
 <script>
   import { onMount } from 'svelte';
-  import { S, K, ui, ack, mudarOpcao, aoEvento, desenho, alvoKnob, gestoKnob, ligarBloqueio, desligarBloqueio } from './k86.svelte.js';
+  import { S, K, L, ui, ack, mudarOpcao, aoEvento, desenho, alvoKnob, gestoKnob, ligarBloqueio, desligarBloqueio } from './k86.svelte.js';
   import { criarDesenho } from './desenho.js';
-  import { lerLuz } from './luz.js';
+  import { lerLuz, cenasAgora } from './luz.js';
   import Ack from './Ack.svelte';
-  import Roll from './Roll.svelte';
   import { abrir } from './movimento.js';
   import tela from './tela.gif';
 
-  let { spill, app, irPara } = $props();
+  let { spill, app, irPara, ativa = true } = $props();
   let svg;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const off = $derived(S.conn === 'off');
-  const luz = $derived(lerLuz(S.luz));
   const OPTS = [['win', 'Win key lock', ['Fn', 'Win']], ['wasd', 'WASD as arrows', null], ['ledoff', 'All lights off', ['Fn', ']']]];
   const TECLAS = { win: ['MetaLeft'], wasd: ['KeyW', 'KeyA', 'KeyS', 'KeyD'], ledoff: [] };
 
-  let pulso = $state(-1);
+  // as cores das teclas e da lateral, como na prévia da Lighting (o brilho de fundo continua)
+  let toques = [];
+  const cenas = $derived(cenasAgora(S.luz, S.lateral, L, () => toques));
 
   onMount(() => {
     const d = criarDesenho({
       svg, spill, app, tela, abrirTela: () => irPara('tela'),
+      viva: {
+        cor: () => cenas.teclas,
+        lateral: () => cenas.lateral,
+        toque: k => { toques = [...toques.slice(-11), { ...k, t0: performance.now() / 1000 }]; },
+        spill: true,
+      },
       ler: () => ({ off: S.conn === 'off', ledoff: S.ledoff, win: S.win, wasd: S.wasd, caps: S.caps,
                     efeito: lerLuz(S.luz).efeito, rgb: lerLuz(S.luz).rgb, brilho: lerLuz(S.luz).brilho }),
     });
@@ -30,12 +36,7 @@
     const sair = aoEvento(ev => {
       if (ev.t === 'estado' && ev.boot) d.ligar();
       if (ev.t === 'knob') gesto(['left', 'right', 'press'][ev.n]);
-      if (ev.t !== 'aviso') return;
-      if (ev.teclas?.length) d.afundar(ev.teclas, 0);
-      if (ev.o === 'brilho' && !reduce) {
-        pulso = Math.max(0, ev.estado.luz.brilho - (ev.sobe ? 1 : 0));
-        setTimeout(() => (pulso = -1), 250);
-      }
+      if (ev.t === 'aviso' && ev.teclas?.length) d.afundar(ev.teclas, 0);
     });
     // com o mapa de fábrica, o botão manda as teclas de volume do PC (só chegam com a janela em foco)
     const tecla = e => {
@@ -57,8 +58,11 @@
     return () => { sair(); removeEventListener('keydown', tecla); svg.removeEventListener('wheel', roda); d.destruir(); desenho.atual = null; };
   });
 
+  // fora da Home o desenho não anima (as cores continuam certas quando ela volta)
+  $effect(() => { desenho.atual?.pausar(!ativa); });
+
   $effect(() => {
-    S.conn; S.ledoff; S.win; S.wasd; S.caps; S.luz.modo; S.luz.opcao; S.luz.brilho; S.luz.rgb;
+    S.conn; S.ledoff; S.win; S.wasd; S.caps; S.luz.modo; S.luz.opcao; S.luz.brilho; S.luz.rgb; cenas;
     desenho.atual?.pintar();
   });
 
@@ -101,6 +105,8 @@
   }
 </script>
 
+<!-- o desenho fica no meio do espaço livre; os blocos descem até a base, na linha do pé da barra lateral -->
+<div class="flex flex-1 flex-col justify-center gap-7">
 <svg bind:this={svg} id="kb" class="block w-full" role="img" aria-label="K86 overview"></svg>
 
 <div class="reveal" class:on={off}><div>
@@ -110,6 +116,7 @@
     {:else}Connect the USB cable, or turn on the 2.4G receiver or Bluetooth. This screen comes back on its own once the keyboard responds.{/if}
   </p>
 </div></div>
+</div>
 
 <!-- fora do bloco que some sem teclado: o bloqueio vale para o PC todo, mesmo se o K86 desconectar -->
 {#if ui.bloqueio}
@@ -133,11 +140,11 @@
 {/if}
 
 <!-- folga com margem negativa: o .reveal corta o que passa da borda, inclusive a sombra dos blocos -->
-<div class="reveal" class:on={!off} class:folga={!off}><div><div class="px-6 pb-8 pt-3">
+<div class="reveal" class:on={!off} class:folga={!off}><div><div class="px-6 pb-3 pt-3">
   <section aria-labelledby="qsTitle">
     <h2 id="qsTitle" class="sr-only">Quick settings</h2>
     {#if !ui.bloqueio}
-    <div class="grid grid-cols-4 gap-3 min-[1360px]:grid-cols-5" transition:abrir>
+    <div class="grid grid-cols-4 gap-3" transition:abrir>
       {#each OPTS as [k, rotulo, atalho]}
         <button class="tile glass g-panel" role="switch" aria-checked={S[k]} aria-labelledby="l-{k}"
                 aria-describedby={atalho ? `k-${k}` : undefined} onclick={() => alternar(k)}>
@@ -166,39 +173,13 @@
         </span>
         <span id="lockDesc" class="sub flex h-[24px] items-center" class:text-red-700={erroBloqueio}>{erroBloqueio || 'Unlock with the mouse'}</span>
       </button>
-
-      <a href="#luz" class="tile tile-light glass g-panel" aria-describedby="lightDesc" onclick={e => { e.preventDefault(); irPara('luz'); }}>
-        <span class="flex items-start justify-between gap-3">
-          <span class="flex items-center gap-2">
-            <svg class="qi" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.2"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4"/></svg>
-            <span class="text-[15px] font-semibold leading-[20px]">Lighting</span>
-          </span>
-          <span class="sub flex items-center gap-1">Adjust <span class="go inline-block" aria-hidden="true">→</span></span>
-        </span>
-        <span id="lightDesc" class="flex items-center justify-between gap-3">
-          <span class="flex min-w-0 items-center gap-2.5 text-[15px]">
-            <span class="swatch h-4 w-4 flex-none rounded-full border-2 border-slate-950"
-                  style="background: {S.ledoff ? 'transparent' : luz.rgb ? `rgb(${luz.rgb.join(',')})` : 'conic-gradient(#ef4444,#eab308,#22c55e,#06b6d4,#3b82f6,#a855f7,#ef4444)'}; border-style: {S.ledoff ? 'dashed' : 'solid'}"></span>
-            <Roll texto={S.ledoff ? 'Off' : luz.nome ? `${luz.modo} · ${luz.nome}` : luz.modo} classe="truncate" />
-          </span>
-          <span class="flex flex-none items-center gap-2">
-            <span class="meter" aria-hidden="true">
-              {#each [0, 1, 2, 3] as i}
-                <span class="bar" class:pulse={pulso === i}
-                      style="transition: background .2s {reduce ? 0 : i * 60}ms, transform .3s var(--spring); background: {!S.ledoff && i < luz.brilho ? 'currentColor' : 'rgba(100,116,139,.28)'}"></span>
-              {/each}
-            </span>
-            <span class="sr-only">Brightness {S.ledoff ? 0 : luz.brilho} of 4</span>
-          </span>
-        </span>
-      </a>
     </div>
     {/if}
   </section>
 </div></div></div>
 
 <style>
-  .folga { margin: -12px -24px -32px; }
+  .folga { margin: -12px -24px; }
   .lock-panel { min-height: 84px; }
   .hold { position: relative; flex: none; overflow: hidden; height: 40px; padding: 0 18px; border-radius: 10px; touch-action: none; user-select: none;
           background: #f8fafc; color: #020617; font-size: 15px; font-weight: 600; transition: transform .12s var(--ease); }

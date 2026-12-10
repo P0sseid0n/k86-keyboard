@@ -4,6 +4,7 @@
   import { S, ui, ack, aoEvento } from './k86.svelte.js';
   import Ack from './Ack.svelte';
   import { abrir } from './movimento.js';
+  import { pedirOnda } from './camera.js';
 
   const off = $derived(S.conn === 'off');
 
@@ -37,6 +38,13 @@
     if (b.desenhos) v.push('Color drawings');
     return v.join(' · ');
   }
+  // ícones das partes: os mesmos da barra lateral (Options não tem seção, ganhou um interruptor)
+  const ICONE_PARTE = {
+    luz: '<circle cx="10" cy="10" r="3.2"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4"/>',
+    teclas: '<rect x="3" y="3" width="14" height="14" rx="2.5"/><path d="M3 13.5h14M8 7.5h4"/>',
+    macros: '<rect x="2.5" y="5.5" width="5" height="5" rx="1.2"/><rect x="12.5" y="5.5" width="5" height="5" rx="1.2"/><path d="M8.5 8h3M10.3 6.8L11.5 8l-1.2 1.2M5 14.5h10"/>',
+    opcoes: '<rect x="2" y="6" width="16" height="8" rx="4"/><circle cx="14" cy="10" r="2"/>',
+  };
   const PARTES = [
     ['luz', 'Lighting', b => b.desenhos ? 'Main, side light, 3 color drawings' : 'Main and side light'],
     ['teclas', 'Keys & Fn', () => '4 profiles, Fn layer, knob'],
@@ -78,7 +86,7 @@
     const fase = r?.ok ? 'ok' : 'fail';
     ack.backup = { fase, show: true, t: setTimeout(() => (ack.backup = { fase, show: false }), 1500) };
     // a linha nova na lista e o check do botão já confirmam
-    if (r?.ok) await carregar();
+    if (r?.ok) { pedirOnda('sobe'); await carregar(); }
     else avisar(r?.erro ?? 'The keyboard didn’t respond, so nothing was saved.', { erro: true });
   }
 
@@ -102,6 +110,7 @@
     aberto = null;
     if (r.ok) {
       ui.reset = false;
+      pedirOnda('afunda');
       const antes = r.antes;
       avisar(desfazendo ? 'Undone. The keyboard is back to how it was.' : 'Restored. The keyboard confirmed every part.',
              !desfazendo && antes ? { desfazer: () => restaurar(antes, escolhidas, true) } : {});
@@ -254,7 +263,7 @@
   <section aria-labelledby="bkLista">
     <div class="mb-2 flex items-baseline justify-between">
       <h2 id="bkLista" class="text-[15px] font-semibold">Saved backups</h2>
-      <button type="button" class="lnk" disabled={!!fazendo} onclick={importar}>Import file…</button>
+      <button type="button" class="lnk ic" disabled={!!fazendo} onclick={importar}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5V10M5.2 7.3L8 10l2.8-2.7M3 9v3.5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V9"/></svg>Import file…</button>
     </div>
 
     <div class="reveal" class:on={!!aviso || desfazendoAgora}><div>
@@ -269,9 +278,9 @@
     </div></div>
 
     {#if !lista.length}
-      <p class="border-y border-slate-200 py-4 text-[15px] text-slate-700">No backups yet.</p>
+      <p class="border-y border-slate-200 py-4 text-[15px] text-slate-700" transition:abrir={{ duration: 260 }}>No backups yet.</p>
     {:else}
-      <ul class="flex flex-col border-y border-slate-200">
+      <ul class="flex flex-col border-y border-slate-200" transition:abrir={{ duration: 260 }}>
         {#each lista as b (b.id)}
           {@const sel = aberto === b.id}
           <li id="row-{b.id}" class="item" class:sel transition:abrir={{ duration: 260 }}>
@@ -282,7 +291,7 @@
                          onkeydown={e => { if (e.key === 'Enter') salvarNome(b); if (e.key === 'Escape') { editando = null; document.getElementById(`mb-${b.id}`)?.focus(); } }}
                          onblur={() => salvarNome(b)}>
                 {:else}
-                  <p class="truncate text-[15px] font-semibold">{titulo(b)}</p>
+                  <p class="flex min-w-0 items-center gap-2 text-[15px] font-semibold">{#if b.auto}<svg class="relogio" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.4"/></svg>{/if}<span class="truncate">{titulo(b)}</span></p>
                 {/if}
                 <p class="truncate text-[13px] text-slate-600">{linha2(b)}</p>
               </div>
@@ -296,8 +305,8 @@
                 </button>
                 <div id="m-{b.id}" class="menu" class:open={menu === b.id} class:kb={menuTeclado} role="menu" tabindex="-1"
                      aria-labelledby="mb-{b.id}" onkeydown={teclaMenu}>
-                  <button type="button" role="menuitem" tabindex="-1" onclick={() => renomear(b)}>Rename</button>
-                  <button type="button" role="menuitem" tabindex="-1" onclick={() => exportar(b)}>Export…</button>
+                  <button type="button" role="menuitem" tabindex="-1" onclick={() => renomear(b)}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.8l2.7 2.7-7.4 7.4H3.1v-2.7z"/></svg>Rename</button>
+                  <button type="button" role="menuitem" tabindex="-1" onclick={() => exportar(b)}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V2.5M5.2 5.2L8 2.5l2.8 2.7M3 9v3.5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V9"/></svg>Export…</button>
                   <hr aria-hidden="true">
                   <button type="button" role="menuitem" tabindex="-1" class="perigo" onclick={() => apagar(b)}>
                     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.7 9h6.6l.7-9"/></svg>Delete
@@ -314,7 +323,7 @@
                     {#each PARTES as [k, nome, det]}
                       <label class="flex cursor-pointer items-start gap-3">
                         <input type="checkbox" class="cb mt-0.5" bind:checked={partes[k]} disabled={!!fazendo}>
-                        <span class="flex flex-col"><span class="text-[15px]">{nome}</span>
+                        <span class="flex flex-col"><span class="flex items-center gap-2 text-[15px]"><svg class="parte" viewBox="0 0 20 20" aria-hidden="true">{@html ICONE_PARTE[k]}</svg>{nome}</span>
                           {#if k === 'macros' && !b.macros && partes.macros}
                             <span class="alerta text-[13px]"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.1"/></svg>Erases the macros on the keyboard</span>
                           {:else}
@@ -357,6 +366,8 @@
          padding: 8px 0; transition: text-decoration-color .15s var(--ease); }
   .lnk:hover:not(:disabled) { text-decoration-color: #020617; }
   .lnk:disabled { color: #64748b; cursor: default; }
+  .lnk.ic { display: inline-flex; align-items: center; gap: 6px; }
+  .lnk.ic svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
   /* linha da lista; aberta, ganha um fundo claro que vai além da coluna, como as linhas do Knob */
   .item { position: relative; }
@@ -384,16 +395,19 @@
           transition: opacity .16s var(--ease), transform .18s var(--ease), visibility 0s .18s; }
   .menu.open { opacity: 1; transform: none; visibility: visible; pointer-events: auto; transition: opacity .16s var(--ease), transform .18s var(--ease); }
   .menu:focus { outline: none; }
-  .menu button { height: 36px; padding: 0 12px; border-radius: 6px; text-align: left; font-size: 15px; color: #020617; transition: background .12s var(--ease); }
+  .menu button { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 6px; text-align: left; font-size: 15px; color: #020617; transition: background .12s var(--ease); }
+  .menu button svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .menu button:hover, .menu button:focus { background: #f1f5f9; outline: none; }
   .menu.kb button:focus-visible { box-shadow: inset 0 0 0 2px #020617; }
   .menu hr { border: 0; border-top: 1px solid #e2e8f0; margin: 4px 2px; }
 
   /* perigo: única cor fora do slate além da luz do LED; só em ação que apaga ou sobrescreve (red-700, 6,5:1) */
-  .menu .perigo { display: flex; align-items: center; gap: 8px; color: #b91c1c; }
+  .menu .perigo { color: #b91c1c; }
   .menu .perigo:hover, .menu .perigo:focus { background: #fef2f2; }
   .menu.kb .perigo:focus-visible { box-shadow: inset 0 0 0 2px #b91c1c; }
-  .perigo svg, .alerta svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .alerta svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .parte { width: 16px; height: 16px; flex: none; fill: none; stroke: #475569; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .relogio { width: 14px; height: 14px; flex: none; fill: none; stroke: #475569; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .alerta { display: flex; align-items: flex-start; gap: 6px; color: #b91c1c; }
   .alerta svg { margin-top: 2px; }
 

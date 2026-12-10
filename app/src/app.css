@@ -47,6 +47,8 @@ body { font-family: Inter, system-ui, sans-serif; overflow: hidden; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes shake { 25% { transform: translateX(-2px) } 75% { transform: translateX(2px) } }
 
+/* rótulos dos desenhos (teclas, LEDs) não se selecionam ao clicar ou arrastar */
+svg text { user-select: none; -webkit-user-select: none; }
 .key { transition: transform .09s var(--ease); transform-box: fill-box; transform-origin: center; }
 .key.down { transform: translateY(2px) scale(.96); }
 .cap { transition: fill .25s var(--ease); }
@@ -70,9 +72,6 @@ body { font-family: Inter, system-ui, sans-serif; overflow: hidden; }
 .reveal.on { grid-template-rows: 1fr; opacity: 1; }
 .reveal > * { overflow: hidden; }
 
-.bar { transition: background .25s var(--ease), transform .3s var(--spring); }
-.bar.pulse { transform: scale(1.35); }
-.swatch { transition: background .4s var(--ease), border-style 0s; }
 .icon-swap { animation: pop .3s var(--spring); }
 @keyframes pop { from { transform: scale(.6); opacity: 0 } to { transform: none; opacity: 1 } }
 
@@ -105,7 +104,11 @@ body { font-family: Inter, system-ui, sans-serif; overflow: hidden; }
 .pkt { width: 6px; height: 6px; border-radius: 99px; background: #f8fafc; opacity: 0; transform: scale(.4); transition: opacity .35s var(--ease), transform .35s var(--ease); }
 .pkt.on { opacity: 1; transform: none; transition-duration: .06s; }
 
-.page { transition: opacity .26s var(--ease), transform .3s var(--ease); }
+/* teclado em rascunho (camera.js), por trás de Keys e Macros: as formas só em contorno tracejado */
+.rascunho * { fill: none !important; stroke: #020617 !important; stroke-dasharray: 3 3; }
+.rascunho text, .rascunho image, .rascunho title, .rascunho [fill="transparent"] { display: none; }
+/* isolate: o teclado que fica por trás da Screen e do Knob (z-index -1, camera.js) não sai da página */
+.page { isolation: isolate; transition: opacity .26s var(--ease), transform .3s var(--ease); }
 .page.out-up { opacity: 0; transform: translateY(-14px); }
 .page.out-down { opacity: 0; transform: translateY(14px); }
 
@@ -137,11 +140,6 @@ body { font-family: Inter, system-ui, sans-serif; overflow: hidden; }
 .qi .wasd-k { transition: transform .28s var(--spring); transform-origin: 10px 13px; }
 .tile[aria-checked="true"] .qi .wasd-up { transform: translateY(-1px); }
 .tile .sub { font-size: 13px; color: #475569; transition: color .2s var(--ease); }
-.tile-light .go { transition: transform .2s var(--ease); }
-.tile-light:hover .go { transform: translateX(3px); }
-
-.meter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; width: 64px; color: #020617; }
-.meter > span { height: 6px; border-radius: 2px; }
 
 .pf-note { display: grid; }
 .pf-note > * { grid-area: 1 / 1; transition: opacity .22s var(--ease), transform .22s var(--ease); }

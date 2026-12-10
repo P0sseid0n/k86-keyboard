@@ -4,6 +4,7 @@
   import Pick from './Pick.svelte';
   import Ack from './Ack.svelte';
   import Roll from './Roll.svelte';
+  import Icone from './Icone.svelte';
   import { criarGiro } from './giro.js';
   import { abrir } from './movimento.js';
 
@@ -55,7 +56,8 @@
 
   // retrato: o que o giro controla agora
   const alvo = $derived(alvoKnob());
-  const linhaEstado = $derived([alvo.mudo && 'Muted', A.mic && 'Microphone muted'].filter(Boolean).join(' · '));
+  // ícone do que o giro controla: o alto-falante acompanha o volume e é cortado no mudo
+  const iconeAlvo = $derived({ scroll: 'rolar', zoom: 'zoom', other: 'tecla' }[K.giro] ?? 'som');
 
   // escala de 270°, de 7h30 a 4h30; as pontas são mais longas
   const MARCAS = Array.from({ length: 25 }, (_, i) => {
@@ -161,8 +163,11 @@
         <svg class="pointer-events-none absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 100 64" preserveAspectRatio="none" aria-hidden="true">
           <line class="mute-line" x1="-4" y1="52" x2="104" y2="12" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
       </div>
-      <p class="mt-1 text-[15px] text-slate-700"><Roll texto={alvo.nome} /></p>
-      <p class="mt-1 h-5 text-[13px] text-slate-600" aria-live="polite">{linhaEstado}</p>
+      <p class="mt-1 flex items-center gap-2 text-[15px] text-slate-700"><Icone nome={iconeAlvo} vol={alvo.vol} mudo={alvo.mudo} /><Roll texto={alvo.nome} /></p>
+      <p class="mt-1 flex h-5 items-center gap-3 text-[13px] text-slate-600" aria-live="polite">
+        {#if alvo.mudo}<span>Muted</span>{/if}
+        {#if A.mic}<span class="flex items-center gap-1.5"><Icone nome="mic" mudo classe="sm" />Microphone muted</span>{/if}
+      </p>
     </div>
   </section>
 
@@ -244,12 +249,12 @@
           {#each A.saidas as s (s.id)}
             {@const lig = K.ligadas.includes(s.id)}
             {@const ultima = lig && ligadas.length === 1}
-            <div class="out grid grid-cols-[20px_1fr_140px_64px] items-center gap-3 py-2" class:off={!lig} class:muted={s.mudo}>
+            <div class="out grid grid-cols-[20px_1fr_140px_84px] items-center gap-3 py-2" class:off={!lig} class:muted={s.mudo}>
               <input type="checkbox" class="cb" id="cb-{s.id}" checked={lig} disabled={ultima}
                      title={ultima ? 'At least one output stays linked' : ''} onchange={e => ligarSaida(s.id, e.currentTarget.checked)}>
               <label for="cb-{s.id}" class="truncate text-[15px]">{s.nome}</label>
               <span class="lvl" aria-hidden="true"><i style="width: {s.vol}%"></i></span>
-              <span class="text-right text-[15px] tabular text-slate-700"><Roll texto={s.mudo ? 'Muted' : `${s.vol}%`} /></span>
+              <span class="flex items-center justify-end gap-1.5 text-[15px] tabular text-slate-700"><Icone nome="som" vol={s.vol} mudo={s.mudo} classe="sm" /><Roll texto={s.mudo ? 'Muted' : `${s.vol}%`} /></span>
             </div>
           {/each}
         </div>
@@ -283,6 +288,7 @@
   .grow.hit::before { opacity: 1; transition-duration: .06s; }
   .grow > * { position: relative; }
 
+  :global(.ic.sm) { width: 16px; height: 16px; }
   .kbd svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .kbd { transition: transform .09s var(--ease), background .15s var(--ease); }
   .kbd.down { transform: translateY(1px); border-bottom-width: 1px; background: #f1f5f9; }

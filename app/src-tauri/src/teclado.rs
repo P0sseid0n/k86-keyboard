@@ -753,14 +753,8 @@ impl Trabalhador {
         json!({ "ok": ok, "estado": self.c.estado() })
     }
 
-    /// O cmd 6 só grava o ledOff; o firmware aplica (apaga ou acende) quando a luz é regravada.
-    /// Regrava a luz principal (7) e a lateral (8) com os valores atuais. Testado em 03/12/2026.
-    fn reaplicar_luz(&mut self) {
-        let ms = self.msgs_luz_atual();
-        self.gravar_seguidos(&ms);
-    }
-
     /// Cmds 7 e 8 com os valores lidos agora em 135 e 136.
+    /// O cmd 6 só grava o ledOff; o firmware aplica (apaga ou acende) quando a luz é regravada (testado em 03/12/2026).
     fn msgs_luz_atual(&mut self) -> Vec<[u8; 64]> {
         let mut ms = vec![];
         if let Some(r) = self.ler(&[135]) { ms.push(msg8(&[&[7u8][..], &r[1..8]].concat())); }
@@ -921,12 +915,11 @@ impl Trabalhador {
             if let Some(d) = b.desenhos.as_ref().filter(|_| desenhos_mudam) {
                 for k in 0..3u8 { ok &= self.gravar_desenho(k, &h(&d[k as usize])); }
             }
-            if desenhos_mudam || b.luz != atual.luz {
-                self.gravar(msg8(&[&[7u8][..], &h(&b.luz)].concat()));
-            }
-            if b.lateral != atual.lateral {
-                self.gravar(msg8(&[&[8u8][..], &h(&b.lateral)].concat()));
-            }
+            // luz principal e lateral seguidas, com uma espera só pela flash
+            let mut ms = vec![];
+            if desenhos_mudam || b.luz != atual.luz { ms.push(msg8(&[&[7u8][..], &h(&b.luz)].concat())); }
+            if b.lateral != atual.lateral { ms.push(msg8(&[&[8u8][..], &h(&b.lateral)].concat())); }
+            if !ms.is_empty() { self.gravar_seguidos(&ms); }
             ok &= self.ler(&[135]).is_some_and(|r| r[1..8] == h(&b.luz)[..]);
             ok &= self.ler(&[136]).is_some_and(|r| r[1..8] == h(&b.lateral)[..]);
             self.ler_luz();
@@ -971,8 +964,10 @@ impl Trabalhador {
         if partes.opcoes {
             let o = h(&b.opcoes);
             if b.opcoes != atual.opcoes {
-                self.gravar(msg(&[6, o[0], o[1], o[2], o[3]]));
-                if (o[1] ^ h(&atual.opcoes)[1]) & 16 != 0 { self.reaplicar_luz(); }
+                let mut ms = vec![msg(&[6, o[0], o[1], o[2], o[3]])];
+                // o ledOff mudou: regravar a luz para o firmware aplicar (seguido, como no botão)
+                if (o[1] ^ h(&atual.opcoes)[1]) & 16 != 0 { ms.extend(self.msgs_luz_atual()); }
+                self.gravar_seguidos(&ms);
             }
             if b.debounce != atual.debounce { self.gravar(msg(&[17, 0, b.debounce])); }
             if b.sono != atual.sono {

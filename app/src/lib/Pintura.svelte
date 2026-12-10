@@ -5,11 +5,12 @@
   import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { S, L, enviarAnim } from './k86.svelte.js';
-  import { layoutTeclas, LARGURA, ALTURA } from './desenho.js';
+  import { layoutTeclas, LARGURA, ALTURA, SETAS, SETA } from './desenho.js';
   import { CORES, cena, hueRgb, nomeRgb, paraLed, daLed } from './luz.js';
   import Ack from './Ack.svelte';
   import Mini from './Mini.svelte';
-  import { abrir } from './movimento.js';
+  import { flip } from 'svelte/animate';
+  import { abrir, chegar, flipDur, ease } from './movimento.js';
 
   // dois editores com as mesmas ferramentas: tipo 'desenho' (inicio = desenho 0–2) ou 'anim' (animação por tecla)
   let { tipo = 'desenho', inicio = 0, aoSair } = $props();
@@ -243,7 +244,7 @@
 </script>
 
 <div class="flex flex-col gap-4" onkeydown={atalho} role="presentation">
-  <button type="button" class="lnk self-start py-0" onclick={voltar}>← Lighting</button>
+  <button type="button" class="lnk volta self-start py-0" onclick={voltar}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5L7 10l5.5 5.5"/></svg>Lighting</button>
 
   {#if saindo}
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-slate-200 py-3" role="alert" transition:abrir>
@@ -297,7 +298,12 @@
           <g data-code={t.code} class="k">
             <rect x={t.px} y={t.py} width={t.pw} height={t.ph} rx="5" fill={luzTecla(c) ? `rgb(${c.join(',')})` : '#cbd5e1'}
                   stroke="#020617" stroke-width="1.2" class="cap"/>
-            <text x={t.px + 7} y={t.py + 17} font-size={(t.l ?? '').length > 2 ? 10 : 13} font-weight="600" fill={legenda(c)} class="pointer-events-none">{t.l}</text>
+            <!-- rótulos no alto e no centro, setas em ícone: como no desenho das outras seções -->
+            {#if t.code in SETAS}
+              <path d={SETA} fill={legenda(c)} class="pointer-events-none" transform="translate({t.px + t.pw / 2} {t.py + 13}) rotate({SETAS[t.code]}) scale(.9)"/>
+            {:else}
+              <text x={t.px + t.pw / 2} y={t.py + 17} text-anchor="middle" font-size={(t.l ?? '').length > 2 ? 10 : 13} font-weight="600" fill={legenda(c)} class="pointer-events-none">{t.l}</text>
+            {/if}
           </g>
         {/each}
         {#if focoTeclado}
@@ -338,8 +344,8 @@
             </div>
           </div>
           <div class="quadros" role="radiogroup" aria-label="Frames. Alt plus arrow keys moves the selected frame." tabindex="-1" onkeydown={teclaQuadros}>
-            {#each anim.quadros as q, i}
-              <div class="qd-caixa" class:drop={soltarEm === i && arrastando !== null && arrastando !== i} class:depois={soltarEm === i && arrastando !== null && arrastando < i}>
+            {#each anim.quadros as q, i (q)}
+              <div class="qd-caixa" in:chegar animate:flip={{ duration: flipDur, easing: ease }} class:drop={soltarEm === i && arrastando !== null && arrastando !== i} class:depois={soltarEm === i && arrastando !== null && arrastando < i}>
                 <button type="button" role="radio" class="qd" aria-checked={quadro === i} class:tocando={tocando && tq === i} class:arrastado={arrastando === i}
                         tabindex={quadro === i ? 0 : -1} onclick={() => { tocando = false; quadro = i; }} title="Drag to change the order"
                         draggable={!tocando} ondragstart={e => { arrastando = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); }}
@@ -448,19 +454,22 @@
   .am.livre svg { width: 14px; height: 14px; fill: none; stroke: #334155; stroke-width: 1.8; stroke-linecap: round; }
 
   .pelicula { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; padding: 12px 14px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; }
-  .play { height: 40px; flex: none; padding: 0 16px 0 12px; border-radius: 999px; background: #020617; color: #f8fafc; font-size: 15px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; transition: background .15s var(--ease); }
+  .play { height: 40px; flex: none; padding: 0 16px 0 12px; border-radius: 999px; background: #020617; color: #f8fafc; font-size: 15px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; transition: background .15s var(--ease), transform .12s var(--ease); }
   .play:hover:not(:disabled) { background: #1e293b; }
+  .play:active:not(:disabled) { transform: scale(.97); }
   .play:disabled { background: #94a3b8; }
   .play svg { width: 16px; height: 16px; fill: #f8fafc; }
   .qd-caixa { position: relative; }
-  .x { position: absolute; top: -9px; right: -9px; width: 24px; height: 24px; border-radius: 999px; background: #fff; border: 1px solid #94a3b8; display: grid; place-items: center; transition: border-color .15s var(--ease); }
+  .x { position: absolute; top: -9px; right: -9px; width: 24px; height: 24px; border-radius: 999px; background: #fff; border: 1px solid #94a3b8; display: grid; place-items: center; transition: border-color .15s var(--ease), transform .12s var(--ease); }
   .x:hover { border-color: #b91c1c; }
+  .x:active { transform: scale(.9); }
   .x:hover svg { stroke: #b91c1c; }
   .x svg { width: 10px; height: 10px; fill: none; stroke: #334155; stroke-width: 1.8; stroke-linecap: round; }
   .topo { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
   .mais { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px; margin: -4px; border-radius: 10px; font-size: 13px; color: #334155; }
-  .mais .caixa { width: 56px; height: 46px; border-radius: 8px; border: 2px solid #64748b; background: #fff; display: grid; place-items: center; transition: border-color .15s var(--ease); }
+  .mais .caixa { width: 56px; height: 46px; border-radius: 8px; border: 2px solid #64748b; background: #fff; display: grid; place-items: center; transition: border-color .15s var(--ease), transform .12s var(--ease); }
   .mais:hover:not(:disabled) .caixa { border-color: #020617; }
+  .mais:active:not(:disabled) .caixa { transform: scale(.97); }
   .mais:disabled { color: #94a3b8; }
   .mais:disabled .caixa { border-color: #cbd5e1; }
   .mais:focus-visible { outline: 2px solid #020617; outline-offset: 0; }
@@ -509,5 +518,7 @@
   .btn.danger:hover { background: #991b1b; border-color: #991b1b; }
   .lnk { font-size: 15px; font-weight: 600; color: #020617; text-decoration: underline; text-decoration-color: #94a3b8; text-underline-offset: 4px;
          padding: 8px 0; transition: text-decoration-color .15s var(--ease); }
+  .lnk.volta { display: inline-flex; align-items: center; gap: 4px; margin-left: -4px; }
+  .lnk.volta svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .lnk:hover { text-decoration-color: #020617; }
 </style>

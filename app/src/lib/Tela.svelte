@@ -5,7 +5,8 @@
   import Ack from './Ack.svelte';
   import TelaAnimada from './TelaAnimada.svelte';
   import { flip } from 'svelte/animate';
-  import { surgir, chegar, flipDur, ease } from './movimento.js';
+  import { surgir, chegar, flipDur, ease, abrir as abrirAltura } from './movimento.js';
+  import { reenquadrar } from './camera.js';
   import { W, H, MAX_QUADROS, tempoQuadro, areaEnvio as medirArea, decodificar, ajustePadrao, desenhar, quadroFinal, miniatura, codificar, estimar, duracao } from './tela.js';
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -242,6 +243,7 @@
     it = item; vista = 'editor'; carregando = true; erroAbrir = false; resultado = null; aviso = null;
     quadros.forEach(b => b.close()); quadros = []; n = 0; aj = null;
     await tick();
+    reenquadrar(item.miniatura); // a câmera mergulha na tela do teclado até a prévia
     document.getElementById('edTitulo')?.focus();
     try {
       const buf = await invoke('tela_arquivo', { id: item.id });
@@ -279,6 +281,7 @@
     await salvarAjuste();
     vista = 'galeria'; it = null; resultado = null;
     await tick();
+    reenquadrar(reg.lugares[reg.principal]?.miniatura); // e sai dela de volta à miniatura principal
     (document.getElementById(`card-${id}`) ?? document.getElementById('tlTitulo'))?.focus({ focusVisible: false });
   }
 
@@ -536,7 +539,7 @@
 <svelte:window onkeydown={e => { if (vista === 'editor' && e.key === 'Escape' && !enviando && !e.target.closest?.('input, .menu')) { e.preventDefault(); voltar(); } }} />
 
 {#if vista === 'galeria'}
-  <div class="flex flex-col gap-8" in:surgir={{ y: -14 }}>
+  <div class="flex flex-col gap-8" in:surgir={{ y: 0 }}>
     <h1 id="tlTitulo" tabindex="-1" class="text-[20px] font-semibold focus:outline-none">Screen</h1>
 
     <!-- O que o app mandou para cada lugar do teclado -->
@@ -559,7 +562,7 @@
                 {:else if l.estado === '?'}<span class="interroga">?</span>{/if}
               </div>
             {/if}
-            <div class="min-w-0 text-[13px] leading-[18px]">
+            <div class="legenda min-w-0 text-[13px] leading-[18px]">
               <p class="truncate"><span class="font-semibold">{LUGAR[i]}</span>
                 <span class="text-slate-600">· {l.estado === 'cheio' ? l.nome : l.estado === 'vazio' ? 'Empty' : 'Unknown'}</span></p>
               {#if principal}<p class="font-semibold">Main page</p>{/if}
@@ -576,7 +579,7 @@
     <section aria-labelledby="tlGaleria">
       <div class="mb-3 flex items-center justify-between gap-4">
         <h2 id="tlGaleria" class="text-[15px] font-semibold">Gallery</h2>
-        <button type="button" class="btn" disabled={importando} onclick={importar}>{importando ? 'Importing…' : 'Import…'}</button>
+        <button type="button" class="btn" disabled={importando} onclick={importar}><svg class="imp" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5V10M5.2 7.3L8 10l2.8-2.7M3 9v3.5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V9"/></svg>{importando ? 'Importing…' : 'Import…'}</button>
       </div>
 
       <div class="reveal" class:on={!!aviso}><div>
@@ -598,9 +601,9 @@
       </div></div>
 
       {#if !itens.length}
-        <p class="border-y border-slate-200 py-4 text-[15px] text-slate-700">No images yet. Import a GIF or a picture to put it on the keyboard’s screen.</p>
+        <p class="border-y border-slate-200 py-4 text-[15px] text-slate-700" transition:abrirAltura={{ duration: 260 }}>No images yet. Import a GIF or a picture to put it on the keyboard’s screen.</p>
       {:else}
-        <ul class="galeria">
+        <ul class="galeria" transition:abrirAltura={{ duration: 260 }}>
           {#each itens as g (g.id)}
             <li class="flex min-w-0 flex-col gap-2" in:chegar animate:flip={{ duration: flipDur, easing: ease }}>
               <button type="button" id="card-{g.id}" class="thumb" aria-label="Edit {g.nome}" onclick={() => abrir(g)}>
@@ -624,8 +627,8 @@
                   </button>
                   <div id="tm-{g.id}" class="menu" class:open={menu === g.id} class:kb={menuTeclado} role="menu" tabindex="-1"
                        aria-labelledby="tmb-{g.id}" onkeydown={teclaMenu}>
-                    <button type="button" role="menuitem" tabindex="-1" onclick={() => renomear(g)}>Rename</button>
-                    <button type="button" role="menuitem" tabindex="-1" onclick={() => apagar(g)}>Delete</button>
+                    <button type="button" role="menuitem" tabindex="-1" onclick={() => renomear(g)}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.8l2.7 2.7-7.4 7.4H3.1v-2.7z"/></svg>Rename</button>
+                    <button type="button" role="menuitem" tabindex="-1" class="perigo" onclick={() => apagar(g)}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.7 9h6.6l.7-9"/></svg>Delete</button>
                   </div>
                 </div>
               </div>
@@ -696,7 +699,7 @@
 
 {:else}
   <!-- Editor -->
-  <div class="flex flex-col gap-6" in:surgir>
+  <div class="flex flex-col gap-6" in:surgir={{ y: 0, duration: 420 }}>
     <div class="flex min-w-0 items-center gap-2">
       <button type="button" id="edVoltar" class="voltar" aria-label="Back to the gallery" disabled={enviando} onclick={voltar}>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5L7 10l5.5 5.5"/></svg>
@@ -857,7 +860,17 @@
 
 <style>
   /* lugares do teclado: o GIF mais largo, as 5 imagens em seguida */
-  .lugares { display: grid; grid-template-columns: 1.6fr repeat(5, 1fr); gap: 16px; align-items: start; }
+  /* A principal fica dentro da moldura preta da tela do teclado (camera.js), que passa 20% da largura dela
+     de cada lado e 10% em cima e embaixo (o teclado de verdade: tela de 2,5 cm, bordas de 0,5 e 0,25 cm).
+     Coluna vazia de .32fr (= 20% de 1.6fr) para as outras não ficarem sob a moldura; margem de 10% (da
+     largura) em cima e embaixo da principal pelo mesmo motivo. As legendas saem do fluxo: assim a altura
+     de cada item é só a miniatura, e as menores ficam no meio da altura da principal. */
+  .lugares { display: grid; grid-template-columns: 1.6fr .32fr repeat(5, 1fr); gap: 16px; align-items: center; padding-bottom: 60px; }
+  .lugares > li { position: relative; }
+  .lugares > li:first-child { margin: calc(10% + 12px) 0; } /* + 12px de folga até o título e as legendas */
+  .lugares > li:nth-child(2) { grid-column-start: 3; }
+  .legenda { position: absolute; left: 0; right: 0; top: calc(100% + 8px); }
+  .lugares > li:first-child .legenda { margin-top: calc(10% + 8px); }
   .galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 20px 16px; }
 
   /* miniatura: o conteúdo real da tela, fundo preto como o visor */
@@ -923,14 +936,19 @@
           transition: opacity .16s var(--ease), transform .18s var(--ease), visibility 0s .18s; }
   .menu.open { opacity: 1; transform: none; visibility: visible; pointer-events: auto; transition: opacity .16s var(--ease), transform .18s var(--ease); }
   .menu:focus { outline: none; }
-  .menu button { height: 36px; padding: 0 12px; border-radius: 6px; text-align: left; font-size: 15px; color: #020617; transition: background .12s var(--ease); }
+  .menu button { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 6px; text-align: left; font-size: 15px; color: #020617; transition: background .12s var(--ease); }
+  .menu button svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .menu .perigo { color: #b91c1c; }
+  .menu .perigo:hover, .menu .perigo:focus { background: #fef2f2; }
+  .menu.kb .perigo:focus-visible { box-shadow: inset 0 0 0 2px #b91c1c; }
   .menu button:hover, .menu button:focus { background: #f1f5f9; outline: none; }
+  .btn .imp { width: 16px; height: 16px; margin-right: 8px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .menu.kb button:focus-visible { box-shadow: inset 0 0 0 2px #020617; }
 
   /* editor */
   .editor { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 40px; }
-  .palco { position: relative; min-height: 300px; aspect-ratio: 16 / 10; max-height: 52vh; border-radius: 12px; background: rgba(226,232,240,.6);
-           box-shadow: inset 0 0 0 1px #e2e8f0; overflow: hidden; cursor: grab; touch-action: none; }
+  .palco { position: relative; min-height: 300px; aspect-ratio: 16 / 10; max-height: 52vh; border-radius: 12px; background: transparent; /* atrás fica a tela do teclado, com a moldura preta (camera.js) */
+           overflow: hidden; cursor: grab; touch-action: none; }
   .palco.pegando { cursor: grabbing; }
   .palco:focus-visible { outline: 2px solid #020617; outline-offset: 2px; }
 
@@ -988,6 +1006,7 @@
 
   @media (max-width: 1100px) {
     .editor { grid-template-columns: 1fr; }
-    .lugares { grid-template-columns: repeat(3, 1fr); }
+    .lugares { grid-template-columns: repeat(3, 1fr); row-gap: 56px; }
+    .lugares > li:nth-child(2) { grid-column-start: auto; }
   }
 </style>

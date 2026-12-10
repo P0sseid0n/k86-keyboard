@@ -424,6 +424,15 @@ fn bloqueio_desligar(app: tauri::AppHandle) -> Value {
 
 pub fn run() {
     tauri::Builder::default()
+        // tem que ser o primeiro plugin: abrir o app de novo só traz a janela que já existe,
+        // em vez de subir um segundo processo disputando o teclado pelo HID
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.show();
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let h = app.handle().clone();

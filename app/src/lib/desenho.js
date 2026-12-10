@@ -24,6 +24,10 @@ const NAV = [
   [['←','ArrowLeft'],['↓','ArrowDown'],['→','ArrowRight']],
 ];
 const WASD = { KeyW: '↑', KeyA: '←', KeyS: '↓', KeyD: '→' };
+// setas como nas teclas de verdade (foto IMG_4500): ponta triangular cheia e haste curta e grossa.
+// Ficam no alto e no centro, como todos os rótulos. Valor: o ângulo.
+export const SETAS = { ArrowUp: 0, ArrowDown: 180, ArrowLeft: -90, ArrowRight: 90 };
+export const SETA = 'M0 -5.5L5 .2H2V5.5H-2V.2H-5Z'; // apontando para cima, centrada em (0, 0)
 
 // posição de cada tecla em unidades de tecla (largura total 18,25, 6 fileiras): miniaturas da seção Lighting
 export function layoutTeclas() {
@@ -39,6 +43,7 @@ export function layoutTeclas() {
 }
 export const LARGURA = 18.25, ALTURA = 6 + TOP;
 
+let clipN = 0; // ids únicos do recorte da tela (a Home e a Lighting têm cada uma um desenho)
 function el(tag, attrs, parent) {
   const e = document.createElementNS(ns, tag);
   for (const k in attrs) e.setAttribute(k, attrs[k]);
@@ -47,7 +52,8 @@ function el(tag, attrs, parent) {
 }
 function hueRgb(h) { const f = n => { const k = (n + h/30) % 12; return Math.round(255 * (.5 - .5*Math.max(-1, Math.min(k-3, 9-k, 1)))); }; return [f(0), f(8), f(4)]; }
 
-// viva (seção Lighting, prévia): { cor: () => (k, t) → [r,g,b,a], lateral: () => (s, t) → [r,g,b,a], toque(k) }.
+// viva (prévia das cores, na Lighting e na Home): { cor: () => (k, t) → [r,g,b,a], lateral: () => (s, t) → [r,g,b,a], toque(k),
+//   spill: true para manter também o brilho de fundo (Home) }.
 // Com ela, cada tecla ganha um halo na cor do efeito simulado e as duas laterais acendem.
 export function criarDesenho({ svg, spill, app, tela, ler, abrirTela, viva = null }) {
   const keys = {};
@@ -55,6 +61,7 @@ export function criarDesenho({ svg, spill, app, tela, ler, abrirTela, viva = nul
   const sctx = spill.getContext('2d');
   let s = ler();
 
+  // rótulos no alto e no centro da tecla
   function addKey(x, y, w, label, code, gray) {
     const kw = w*U - G, kh = U - G;
     const g = el('g', { class: 'key' }, svg);
@@ -66,9 +73,15 @@ export function criarDesenho({ svg, spill, app, tela, ler, abrirTela, viva = nul
     }
     const cap = el('rect', { class: 'cap', x, y, width: kw, height: kh, rx: 5, fill: gray ? '#cbd5e1' : '#ffffff', stroke: '#020617', 'stroke-width': 1.2 }, g);
     const fs = label.length > 2 ? 11 : 14;
-    const t = el('text', { class: 'lg', x: x+8, y: y+19, 'font-size': fs, 'font-weight': 600, fill: '#020617' }, g); t.textContent = label;
+    let t;
+    if (code in SETAS) { // não SETAS[code]: o ângulo da ↑ é 0
+      const pos = el('g', { transform: `translate(${x + kw/2} ${y + 14}) rotate(${SETAS[code]})` }, g);
+      t = el('path', { class: 'lg', d: SETA, fill: '#020617' }, pos);
+    } else {
+      t = el('text', { class: 'lg', x: x + kw/2, y: y+19, 'text-anchor': 'middle', 'font-size': fs, 'font-weight': 600, fill: '#020617' }, g); t.textContent = label;
+    }
     g._cap = cap; g._lg = t; g._gray = gray; g._label = label;
-    if (WASD[code]) { const a = el('text', { class: 'lg hide', x: x+8, y: y+19, 'font-size': 15, 'font-weight': 600, fill: '#fff' }, g); a.textContent = WASD[code]; g._alt = a; }
+    if (WASD[code]) { const a = el('text', { class: 'lg hide', x: x + kw/2, y: y+19, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 600, fill: '#fff' }, g); a.textContent = WASD[code]; g._alt = a; }
     if (code === 'MetaLeft') g._strike = el('line', { class: 'strike', x1: x+7, y1: y+kh-8, x2: x+kw-7, y2: y+8, stroke: '#fff', 'stroke-width': 2.5, 'stroke-linecap': 'round' }, g);
     if (code) keys[code] = g;
   }
@@ -76,13 +89,19 @@ export function criarDesenho({ svg, spill, app, tela, ler, abrirTela, viva = nul
   const W = 18.25*U + PAD*2, H = (6 + TOP)*U + PAD*2;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); L.W = W;
   el('rect', { x: 1, y: 1, width: W-2, height: H-2, rx: 16, fill: '#fff', stroke: '#020617', 'stroke-width': 2 }, svg);
-  // luz lateral: uma faixa em cada lado da carcaça, de trás (em cima) para a frente (embaixo)
+  // luz lateral: um brilho que vaza pela borda de cada lado da carcaça, de trás (em cima) para a frente
+  // (embaixo). Sem peças no desenho: apagada, o teclado é o original.
+  // São faixas finas coladas na borda, desfocadas; vêm logo depois da carcaça, então as teclas e o knob
+  // ficam por cima. Só o modo viva (Home e Lighting) as acende.
   const faixas = [];
-  if (viva) {
-    const n = 12, y1 = PAD + 4, alt = (H - 2*PAD - 8) / n;
-    for (const fx of [7, W - 12]) {
+  {
+    const blur = 'luz-lat-' + (++clipN);
+    el('feGaussianBlur', { stdDeviation: 3.5 }, el('filter', { id: blur, x: '-5%', y: '-5%', width: '110%', height: '110%' }, el('defs', {}, svg)));
+    const brilho = el('g', { filter: `url(#${blur})` }, svg);
+    const n = 24, LF = 6, y1 = 12, alt = (H - 2*y1) / n;
+    for (const fx of [1, W - 1 - LF]) {
       for (let i = 0; i < n; i++) {
-        const r = el('rect', { x: fx, y: y1 + i*alt + 1, width: 5, height: alt - 2, rx: 2, fill: '#e2e8f0', stroke: '#94a3b8', 'stroke-width': .8 }, svg);
+        const r = el('rect', { x: fx, y: y1 + i*alt, width: LF, height: alt + .5, fill: '#000', opacity: 0 }, brilho);
         faixas.push({ r, s: (i + .5) / n });
       }
     }
@@ -119,17 +138,27 @@ export function criarDesenho({ svg, spill, app, tela, ler, abrirTela, viva = nul
       x += w*U; continue;
     }
     if (l === '_screen') {
-      const sw = 1.95*U, sh = U - G;
-      el('rect', { x: x-4, y: y0-4, width: sw+8, height: sh+8, rx: 6, fill: '#020617' }, svg);
-      const scr = el('g', { id: 'screenLink', role: 'link', tabindex: 0, 'aria-label': '240×135 screen: open the Screen section', style: 'cursor:pointer' }, svg);
+      // Proporções do teclado de verdade: tela de 2,5 × 1,5 cm, moldura preta de 0,5 cm dos lados e 0,25 cm
+      // em cima e embaixo. A imagem fica em 240 × 135, como a miniatura da seção Screen, onde a câmera
+      // (camera.js) pousa esta tela. Moldura com a altura e o centro do espaço antigo (1,95 U × U − G + 8),
+      // para o knob não sair do lugar.
+      const sw0 = 1.95*U, sh0 = U - G, LADO = .5 / 2.5, TOPO = .25 / 2.5;
+      const sw = (sh0 + 8) / (135/240 + 2*TOPO), sh = sw * 135/240;
+      const sx = x + (sw0 - sw) / 2, sy = y0 + (sh0 - sh) / 2;
+      const mx = sx - LADO*sw, my = sy - TOPO*sw, mw = sw * (1 + 2*LADO), mh = sh + 2*TOPO*sw;
+      const telaG = el('g', { class: 'tela-k' }, svg);
+      const clip = 'scr-clip-' + (++clipN);
+      el('rect', { x: sx, y: sy, width: sw, height: sh, rx: 1.5 }, el('clipPath', { id: clip }, telaG));
+      el('rect', { class: 'tela-moldura', x: mx, y: my, width: mw, height: mh, rx: 6, fill: '#020617' }, telaG);
+      const scr = el('g', { id: 'screenLink', role: 'link', tabindex: 0, 'aria-label': '240×135 screen: open the Screen section', style: 'cursor:pointer' }, telaG);
       el('title', {}, scr).textContent = '240×135 screen: open the Screen section';
-      screenImg = el('image', { x, y: y0, width: sw, height: sh, preserveAspectRatio: 'xMidYMid slice', href: tela, style: 'image-rendering:pixelated; transition: opacity .4s' }, scr);
-      el('rect', { class: 'scr-ring', x: x-7, y: y0-7, width: sw+14, height: sh+14, rx: 8, fill: 'none', stroke: '#020617', 'stroke-width': 2 }, scr);
+      screenImg = el('image', { x: sx, y: sy, width: sw, height: sh, preserveAspectRatio: 'xMidYMid slice', href: tela, 'clip-path': `url(#${clip})`, style: 'image-rendering:pixelated; transition: opacity .4s' }, scr);
+      el('rect', { class: 'scr-ring', x: mx-3, y: my-3, width: mw+6, height: mh+6, rx: 8, fill: 'none', stroke: '#020617', 'stroke-width': 2 }, scr);
       scr.addEventListener('click', abrirTela);
       scr.addEventListener('keydown', e => { if (e.key === 'Enter') abrirTela(); });
       // knob igual ao da seção Knob, em escala (lá o corpo tem raio 50): saia, corpo serrilhado que gira sem fim
       // e escala de 25 marcas em 270° (aberta embaixo) que acende com o volume; a escala não gira com o botão
-      const kx = x + sw + .72*U, ky = y0 + sh/2, KR = 19, E = KR / 50;
+      const kx = x + sw0 + .72*U, ky = y0 + sh0/2, KR = 19, E = KR / 50;
       const raio = (a, r) => [kx + r*Math.cos(a), ky + r*Math.sin(a)];
       knobArc = el('g', { class: 'knob-escala', opacity: 0, 'stroke-linecap': 'round' }, svg);
       knobTicks = Array.from({ length: 25 }, (_, i) => {
@@ -215,22 +244,29 @@ export function criarDesenho({ svg, spill, app, tela, ler, abrirTela, viva = nul
     }
     for (const f of faixas) {
       const [r, g, b, a] = L.lit ? lat(f.s, seg) : [0, 0, 0, 0];
-      // apagada: cinza da carcaça; acesa: mistura a cor sobre ele
-      const m = c => Math.round(226 + (c - 226) * a);
-      f.r.setAttribute('fill', a > .02 ? `rgb(${m(r)},${m(g)},${m(b)})` : '#e2e8f0');
+      f.r.setAttribute('fill', `rgb(${r},${g},${b})`);
+      f.r.setAttribute('opacity', (a * .9).toFixed(3));
     }
   }
   function applyLight(t) {
     L.ripples = L.ripples.filter(r => t - r.t0 < 1300);
     if (L.boot && t - L.boot > 1800) L.boot = 0;
-    if (viva) pintarViva(reduce ? 1200 : t); else drawSpill(t);
+    if (viva) pintarViva(reduce ? 1200 : t);
+    if (!viva || viva.spill) drawSpill(t);
+  }
+  // pausado (seção fora da tela): só pinta um quadro quando algo muda, sem animação contínua
+  let pausado = false;
+  function pausar(p) {
+    pausado = p;
+    if (p) { cancelAnimationFrame(L.raf); L.raf = 0; } else kick();
   }
   function loop(t) {
+    if (pausado) { L.raf = 0; return; }
     applyLight(t);
     const moving = !reduce && (viva ? L.lit : L.lit && (s.efeito !== 'Fixo' || !s.rgb || L.ripples.length || L.boot));
     L.raf = moving ? requestAnimationFrame(loop) : 0;
   }
-  const kick = () => { if (!L.raf) L.raf = requestAnimationFrame(loop); };
+  const kick = () => { if (!L.raf && !pausado) L.raf = requestAnimationFrame(loop); };
   function ripple(code) { const k = keys[code]; if (!k || s.efeito !== 'Ripple' || reduce) return; L.ripples.push({ x: k._cx, y: k._cy, t0: performance.now() }); kick(); }
 
   function pintar() {
@@ -291,7 +327,7 @@ export function criarDesenho({ svg, spill, app, tela, ler, abrirTela, viva = nul
   const ro = new ResizeObserver(() => applyLight(performance.now())); ro.observe(app);
 
   return {
-    pintar, afundar, piscar, ligar, tecla, soltar, girar, apertar, volume, noKnob: t => knobPress.contains(t),
+    pintar, afundar, piscar, ligar, tecla, soltar, girar, apertar, volume, pausar, noKnob: t => knobPress.contains(t),
     destruir() {
       cancelAnimationFrame(L.raf); ro.disconnect(); giro.parar();
       removeEventListener('keydown', down); removeEventListener('keyup', up);

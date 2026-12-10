@@ -48,3 +48,11 @@ export function chegar(node, { duration = 220 } = {}) {
 }
 
 export const flipDur = dur(250);
+
+// para blocos que só se escondem com class:hidden (não saem do DOM): reaparece como o surgir.
+// Chame logo depois de o bloco voltar a aparecer.
+export function voltar(node, { y = -14, duration = 280 } = {}) {
+  if (!node || reduce) return;
+  node.animate([{ opacity: 0, transform: `translateY(${y}px)` }, { opacity: 1, transform: 'none' }],
+    { duration, easing: 'cubic-bezier(.2,.8,.2,1)' });
+}
