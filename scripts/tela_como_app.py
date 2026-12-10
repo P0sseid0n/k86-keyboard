@@ -1,4 +1,5 @@
-"""Reenvia o pato pelo iot_driver (gRPC), com a conexão HTTP reaproveitada e ~10 ms entre pacotes.
+"""Envia um GIF pelo iot_driver (gRPC), com a conexão HTTP reaproveitada e ~10 ms entre pacotes.
+Uso: tela_como_app.py <gif>
 A primeira tentativa (uma conexão por pacote, 1 ms) falhou por esgotar as portas do Windows."""
 import sys, time
 sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
@@ -8,7 +9,9 @@ import tela
 # conexão reaproveitada (como o Electron do app), mas no ritmo lento do app: ~10 ms por pacote
 
 p = kb.pick("PID_4015&MI_02")
-fr = tela.quadros_gif(__import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "..", "backups", "screen", "pato_baila.gif"))
+if len(sys.argv) < 2:
+    sys.exit("uso: tela_como_app.py <gif>")
+fr = tela.quadros_gif(sys.argv[1])
 rect = tela.bbox(fr)
 dados = [tela.rgb565_colunas(f, rect) for f in fr]
 t0 = time.perf_counter()

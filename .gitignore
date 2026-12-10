@@ -1,15 +1,19 @@
-# Dependências e saídas de build (o app/.gitignore cobre o resto do app)
+# Dependencies and build output (app/.gitignore covers the rest of the app)
 node_modules/
 dist/
 target/
 __pycache__/
 *.pyc
 
-# Código extraído do app oficial (propriedade da Attack Shark): gerar localmente
+# Code extracted from the official app (owned by Attack Shark): generate it locally
 scripts/reverse_engineering/*.js
 scripts/reverse_engineering/*.asm
 
-# Sistema e editores
+# Local working notes and interface prototypes (not published)
+.deslop/
+design/
+
+# OS and editors
 .DS_Store
 Thumbs.db
 desktop.ini
