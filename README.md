@@ -1,73 +1,81 @@
-# k86-keyboard
+# K86 Studio
 
-A complete map of the **Attack Shark K86RGB** keyboard over the USB cable, the 2.4G receiver and Bluetooth (2026-11-12 to 11-14): protocol, scripts, backups and measurements. It is the foundation for our own app to replace the official one.
+An unofficial Windows app for the **Attack Shark K86** keyboard, and the full map of its USB protocol that made it possible.
 
-> Unofficial project, not affiliated with Attack Shark or ROYUAN. Some commands write to the keyboard's flash or can erase it: read [SAFETY.md](docs/SAFETY.md) before sending anything.
+![K86 Studio, Home section](docs/images/home.png)
 
-## Where to start
-| File | Contents |
-|---|---|
-| [PROTOCOL.md](docs/PROTOCOL.md) | **Every command**: lights, screen, keys, Fn layer, macros, options, settings, keyboard events, with what was tested and what was not |
-| [FEATURES.md](docs/FEATURES.md) | What our own app can offer beyond the official one, and the suggested development order |
-| [SAFETY.md](docs/SAFETY.md) | Dangerous commands, flash limits, safe pacing and incidents |
-| [SCRIPTS.md](docs/SCRIPTS.md) | What each script does and how to run it |
-| [REFERENCES.md](docs/REFERENCES.md) | External documentation and where the official app's code lives |
+**[Download the latest release](https://github.com/P0sseid0n/k86-keyboard/releases/latest)** · [User guide](docs/APP.md) · [Protocol](docs/PROTOCOL.md) · [Changelog](CHANGELOG.md)
 
-The code (scripts and app) still uses Portuguese names and comments; [SCRIPTS.md](docs/SCRIPTS.md) has a short glossary. The app's interface is in English.
+> Not affiliated with or endorsed by Attack Shark or ROYUAN. Some keyboard commands write to its flash or can erase it; the app only uses tested ones. If you experiment with the scripts, read [SAFETY.md](docs/SAFETY.md) first.
 
-## Folders
-```
-docs/                     protocol, safety, features, scripts and references
-app/                      our own app (Tauri 2 + Svelte)
-design/                   HTML prototypes of the app's interface
-scripts/                  Python tools (direct USB via ctypes); dependencies in requirements.txt
-  reverse_engineering/    searches in the official app's bundle and in iot_driver
-backups/
-  keymap/                 factory key map (matriz_137.bin), factory Fn layer (fn_144_idx0.bin), profiles
-  per_key_color/          drawings (number 2 has 1–6, QWER, ASDF in red)
-  state/                  full snapshots: before, after the reset, restored
-  screen/                 "Pato Baila" GIF (104 frames, 20 ms) and app data
-  usb/                    USB configuration descriptor
-captures/
-  events/                 keyboard events captured in the tests (ev1..ev15: cable, 2.4G, Bluetooth, Fn + 1–4, Fn + Esc/Backspace held)
-  polling_rate/           polling rate measurements (cable and 2.4G, 1000 Hz and 125 Hz)
-  misc/                   keys, battery, sleep, Fn + 1–4, BLE scan, read scan, diagnostic images
+## What it does
+
+- **Lighting**: all 24 effects and the side strip, any color, music mode driven by your PC's real sound, three per-key color drawings and a **per-key animation** editor (the official app doesn't offer either of the last two on the K86). The side strip can follow the keys.
+- **Screen**: send GIFs and images to the 240×135 screen about **14× faster** than the official app (a 104-frame GIF in ~1.5 min instead of ~20), with framing, zoom, frame range and speed.
+- **Knob**: pick what turning and pressing do, per profile: Windows volume, the focused app's volume, a chosen app's volume, several outputs at once, mute the microphone, switch the audio output, scroll, zoom, media keys.
+- **Backup**: save the whole keyboard (lights, drawings, keys and Fn layer, macros, options) and restore any part of it. Notices a factory reset and offers to undo it.
+- **Home**: a live drawing of your keyboard, profiles, Win key lock, WASD as arrows, lights off, and a key lock for cleaning the keyboard.
+- Works over the **cable, the 2.4G receiver and Bluetooth** (the screen is cable only). Lives in the tray, starts with Windows if you want, and has no account, telemetry or cloud.
+
+Everything is explained section by section in the [user guide](docs/APP.md).
+
+## Install
+
+1. Download `K86.Studio_<version>_x64-setup.exe` from the [latest release](https://github.com/P0sseid0n/k86-keyboard/releases/latest). Windows 10 or 11, 64-bit.
+2. Run it. It installs for your user only, with no administrator prompt, and downloads the WebView2 Runtime if it is missing.
+
+**About the SmartScreen warning.** The installer is not code-signed, so Windows may show *"Windows protected your PC"*. Click **More info → Run anyway**. If you want to check that the file is exactly the one built by GitHub Actions from this repository, compare its hash with `SHA256SUMS.txt` from the same release:
+
+```powershell
+Get-FileHash .\K86.Studio_1.0.0_x64-setup.exe   # must match the line in SHA256SUMS.txt
 ```
 
-## Summary of what was mapped
-- **Main light**: modes 1–24, 66, speed, brightness, color and directions ✅
-- **Side light**: modes 0–5 ✅
-- **Live reactive light**: screen color and 32 music bars ✅
-- **Per-key color**: 3 drawings ✅
-- **Per-key animated light** (mode 66, not offered by the official app) ✅
-- **240×135 screen**: still images, GIF, clock, language and wipe; sending about 14× faster than the official app ✅
-- **Key map**: key by key and whole ✅
-- **Fn layer**: writable with cmd 16; the official app uses cmd 21, which the K86 ignores ✅
-- **Rotary knob** ✅
-- **Macros**: 50 slots, 3 modes ✅
-- **Options** (Win lock, WASD/arrows, ledOff/power saving), profile, debounce, Auto-OS ✅
-- **Keyboard events to the PC**: Fn shortcuts, flash writes, screen wipe, "open program" ✅
-- **Factory reset**: what changes and what does not ✅
-- **Wireless**: mode detection (cable / 2.4G / Bluetooth); lights, macros, key map, Fn layer and events through the 2.4G receiver and over Bluetooth; battery ✅. Screen: cable only (Bluetooth accepts a still image blind; a GIF over Bluetooth and any image over 2.4G get stuck at 100%)
-- **Does not work over the cable**: polling rate (not wireless either), sleep, wireless channels (Fn + 1–4); the battery reading over the cable stays frozen ❌
-- **Static audit** (11/14, Fable 5.2 subagent): formats checked against the new app's code; fixes applied to the documents and scripts
+**Updates.** The app checks the latest release once per launch and shows a link in the sidebar when there is a new one. It never downloads or installs anything by itself. You can turn the check off in Settings.
 
-## Keyboard state when the mapping was finished (2026-11-13)
-| Item | Value |
+You can also [build it yourself](docs/BUILDING.md).
+
+## Supported hardware
+
+| | |
 |---|---|
-| Main light | static white `87 01 04 04 07 B4 B4 B4` |
-| Side light | **static white** `88 01 00 04 07 FF FF FF` |
-| Options | `86 00 02 00 00` |
-| Profile | 0 |
-| Debounce | 1 |
-| Polling rate | 1000 Hz (no real effect) |
-| Sleep | 180/180/1620/1620 s |
-| Auto-OS | off |
-| Key map and Fn layer | factory |
-| Macros | empty |
-| Color drawings | 1 = all green, 2 = 1–6/QWER/ASDF red, 3 = empty |
-| Screen | only the "Pato Baila" GIF |
-| Firmware | V114, screen OLEDV106 |
+| Keyboard | Attack Shark K86 (K86RGB), VID `3151`, PID `4015` (cable), `4011` (2.4G receiver), `4013` (Bluetooth) |
+| Tested firmware | V114, screen OLEDV106 |
+| System | Windows 10 and 11, 64-bit |
+
+Other keyboards from the same maker (ROYUAN/RongYuan, sold under several brands) likely share most of the protocol but are not supported yet. If you have one, the [*Other keyboard model* issue](https://github.com/P0sseid0n/k86-keyboard/issues/new?template=other_keyboard.yml) is the place to start.
+
+The **Keys & Fn** and **Macros** sections are not in the app yet. The keyboard supports both and their commands are fully mapped, so they are good places to [contribute](CONTRIBUTING.md).
+
+## The protocol
+
+The app sits on top of a map of the K86's USB protocol, built by testing every command on the real keyboard over the cable, the 2.4G receiver and Bluetooth:
+
+| Document | Contents |
+|---|---|
+| [PROTOCOL.md](docs/PROTOCOL.md) | Every command: lights, screen, keys, Fn layer, knob, macros, options, settings, keyboard events, wireless. Marked as tested, only seen in code, or not working |
+| [FEATURES.md](docs/FEATURES.md) | What is in the app, what is only mapped, and what the keyboard can't do |
+| [SAFETY.md](docs/SAFETY.md) | Commands that must never be sent, flash limits, safe pacing, incidents |
+| [SCRIPTS.md](docs/SCRIPTS.md) | The Python research tools and how to run them |
+| [REFERENCES.md](docs/REFERENCES.md) | Other open work on these keyboards (sharkfin, OpenRGB) |
+
+Some findings: the official app writes the Fn layer with a command the K86 ignores (cmd 21; cmd 16 works); there is a per-key animated light mode (66) the official app doesn't expose; the screen takes a frame every ~0.9 s instead of the official app's ~12.5 s; and **Fn + Esc held for 3–5 s is a factory reset that also erases the Bluetooth pairings**.
+
+## Repository layout
+
+```
+app/          K86 Studio (Tauri 2 + Svelte 5)
+docs/         user guide, build guide, protocol, safety, features, scripts, references
+scripts/      Python research tools (direct USB via ctypes); dependencies in requirements.txt
+backups/      factory key map and Fn layer, per-key color drawings, keyboard state snapshots
+captures/     raw keyboard events, polling rate measurements and other test logs
+```
+
+Code identifiers are in Portuguese, the language the project started in; comments, docs and the interface are in English. [BUILDING.md](docs/BUILDING.md) and [SCRIPTS.md](docs/SCRIPTS.md) have short glossaries.
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), and please report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
-[MIT](LICENSE). "Attack Shark" and "K86" are trademarks of their owners; this project only documents how to talk to the hardware.
+
+[MIT](LICENSE). Bundled third-party software is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). "Attack Shark" and "K86" are trademarks of their owners; this project only documents how to talk to hardware you own.

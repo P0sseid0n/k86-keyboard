@@ -1,5 +1,7 @@
 # Scripts
 
+These are the research tools used to map the protocol, not part of the app. Most of them write to the keyboard: read [SAFETY.md](SAFETY.md) first and save a snapshot (`estado.py`) before experimenting.
+
 Python 3 on Windows (`ctypes`, no extra driver). Dependencies in `scripts/requirements.txt` (`pip install -r scripts/requirements.txt`): Pillow for images, bleak for the BLE scan; capstone and pefile only for reverse engineering.
 
 The script and function names are in Portuguese (the project started that way). A short glossary: `gravar` = write, `ler` = read, `luz` = light, `lateral` = side light, `tela` = screen, `teclas` = keys, `estado` = state, `retrato` = snapshot, `restaurar` = restore, `sem_fio` = wireless, `avisos`/`eventos` = events, `sono` = sleep, `bateria` = battery, `quadros` = frames, `desenho` = drawing.
@@ -65,9 +67,9 @@ Most of them talk to the keyboard directly over USB (`hid.py`) and use `kb.pick(
 | `gif_pausa.py` | `enviar_gif(frames, atraso, pausa, intervalo)` (frames, delay, pause, interval): **validated method**. The defaults are already the safe ones: `intervalo=0.00032` and `pausa=0.3` |
 | `imgfixa.py` | Writes a still image to a slot (0, 2, 3 or 4) |
 | `tela.py` | Sending through `iot_driver`, plus `quadros_gif()`, `bbox()` and `rgb565_colunas()` |
-| `restaurar_tela.py` | Wipes the screen (172) and resends the duck over the cable at the safe pace (~2 min total). Quick screen recovery |
+| `restaurar_tela.py` | `restaurar_tela.py <gif> [delay_ms]`: wipes the screen (172) and resends a GIF over the cable at the safe pace (~2 min for 104 frames). Quick screen recovery |
 | `luz_teste.py` | `luz_teste.py mode speed brightness option R G B` writes the main light and reads it back; with no arguments it goes back to the user's white |
-| `pato_como_app.py` | Resends the duck through `iot_driver`, slowly (~23 min). This is the recovery method from the incident |
+| `tela_como_app.py` | `tela_como_app.py <gif>`: sends a GIF through `iot_driver`, slowly (~23 min for 104 frames). This is the recovery method from the incident |
 | `diag.py` | Diagnostic GIF with 10 numbered frames |
 
 ## Measurements and tests

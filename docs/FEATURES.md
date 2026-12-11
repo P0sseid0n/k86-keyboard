@@ -1,59 +1,63 @@
-# Features for our own app
+# Features
 
-Everything the K86 allows over the cable, compared with the official app (Attack Shark Driver V2.1.48 and V3.1.12). The technical details of each item are in `PROTOCOL.md`.
+What the K86 can do over USB, what K86 Studio already uses, and what is left for whoever wants to build on it. The bytes behind each item are in [PROTOCOL.md](PROTOCOL.md).
 
-## 1. What the official app does not do on the K86
+Legend: **App** = in K86 Studio today. **Protocol** = mapped and tested with the scripts, not in the app yet. **No** = the keyboard does not support it (or not over that connection).
 
-| Feature | Official app | Our app |
+## Status
+
+| Feature | Status | Notes |
 |---|---|---|
-| Customize the **Fn layer** (126 Fn + key combinations) | Has the option, but writes with cmd 21, which the K86 ignores | Cmd 16 (tested ✅) |
-| **Per-key animated light** (each key with its own color, frame by frame) | Not offered for the K86 | Mode 66 + cmds 24/25 ✅ |
-| **Side light** (mode, color, speed, brightness) | Not shown for the K86 | Cmd 8 ✅ |
-| **Music with the PC's real audio** | In the test, it did not react to sound | Audio capture + cmd 13 |
-| **Follow the Fn shortcuts** | Goes out of date (hence the "lights that did not change") | Real-time events (col05) ✅ |
-| **Show and undo the ledOff/power-saving state** | Not shown | Options byte 2 bit 4 + byte 4 |
-| **Sending a GIF to the screen** | ~12.5 s per frame (duck: ~20 min) | ~0.9 s per frame (duck: ~1.5 min) |
-| **Full backup and restore** | No | Snapshot of the whole keyboard (`estado.py`) |
-| **Apply a whole key profile** | Key by key | Cmd 9, 1.3 s |
+| Main light: 24 effects, color, speed, brightness, direction | App | Cmd 7 / read 135 |
+| Side strip: 6 modes, color, speed | App | Cmd 8 / read 136 |
+| Sync the side strip with the keys (color, effect, speed) | App | Done by the app, not the firmware |
+| Music mode with the PC's real sound | App | WASAPI loopback + cmd 13, 32 bars every 40 ms. Needs the app open |
+| Per-key color drawings (3 slots) | App | Cmd 12 / read 140; editor with brush, fill, picker, eraser |
+| Per-key animated light (mode 66) | App | Cmds 24/25. Not offered by the official app on the K86 |
+| Screen 240×135: GIF and 5 still images | App | Cable only. ~14× faster than the official app |
+| Screen wipe and resend | App | Cmd 172 wipes everything; the app resends what you keep |
+| Profiles 1–4 | App | Cmd 5 / read 133 |
+| Win key lock, WASD as arrows, all lights off | App | Options, cmd 6 / read 134 |
+| Rotary knob: factory actions (volume, mute, play, scroll, zoom…) | App | Written to the key map; works without the app |
+| Rotary knob: app actions (per-app volume, linked outputs, mic mute, switch output) | App | Code `06 80 00 n`; needs the app open |
+| Key lock (block every key on the PC until unlocked with the mouse) | App | Windows keyboard hook, see [SECURITY.md](../SECURITY.md) |
+| Live connection status, battery, firmware | App | Cable, 2.4G receiver and Bluetooth |
+| Follow Fn shortcuts in real time | App | Keyboard events on col05 |
+| Full backup and restore, export/import, automatic backup before restore | App | Lights, options, sleep, key map, Fn layer, macros, drawings |
+| Detect a factory reset done on the keyboard | App | Event `05 0D`; Backup offers to restore |
+| Key map, key by key and whole profile | Protocol | Cmds 19 and 9, read 137 (`scripts/teclas.py`, `fnlayer.py`). Backup/restore already uses it |
+| Fn layer (126 Fn combinations) | Protocol | Cmd 16, read 144. The official app writes cmd 21, which the K86 ignores |
+| Macros: 50 slots, 3 modes | Protocol | Cmd 22, read 139 (`scripts/macro.py`). Backup/restore already uses it |
+| Screen color mode (whole keyboard in one live color) | Protocol | Mode 21 + cmd 14, no flash writes |
+| Screen clock and language | Protocol | Cmds 40 and 39 |
+| Debounce, sleep timers, Auto-OS | Protocol | Backup/restore covers debounce and sleep |
+| Polling rate | No | Accepted but has no real effect |
+| Sleep, wireless channels (Fn + 1–4) over the cable | No | Only meaningful wireless |
+| Screen over 2.4G | No | Gets stuck at 100% |
+| Screen over Bluetooth | No | A small still image works blind; GIFs get stuck |
+| Firmware update | Not planned | Risky and unrecoverable; see [SAFETY.md](SAFETY.md) |
 
-## 2. The keyboard controlling the PC (the biggest differentiator)
+## What the official app does not do on the K86
 
-- Any key, any Fn + key or the rotary knob can be given the code `06 80 00 n`. When pressed, the keyboard sends the event `05 80 00 n` to the PC, and the app runs whatever action it wants.
-- F13–F24 (`00 00 68..73 00`) can also be used; Windows receives them as regular keys and the app can capture them.
-- Ideas:
-  - **MultiLink** (the author's multi-link network load balancer): pick the link (Fn + 1/2/3), turn balancing on or off, turn the knob to switch links;
-  - switch the audio output, mute the microphone, open projects, run scripts;
-  - rotary knob: per-app volume, zoom, scrolling, window switching.
+| Feature | Official app (V2.1.48 and V3.1.12) | K86 Studio |
+|---|---|---|
+| Per-key animated light | Not offered for the K86 | Mode 66 editor |
+| Side strip settings | Not shown for the K86 | Full control, plus sync with the keys |
+| Music with the PC's sound | Did not react to sound in our test | Real audio capture |
+| Follow Fn shortcuts | Goes out of date | Real-time events |
+| Show and undo the lights-off/power-saving state | Not shown | Shown, one click to undo |
+| Sending a 104-frame GIF to the screen | ~20 min | ~1.5 min |
+| Full backup and restore | No | Yes |
+| Fn layer editing | Writes a command the K86 ignores | Protocol mapped (not in the app yet) |
 
-## 3. The keyboard showing the PC's state
+## Ideas that the protocol allows
 
-| Channel | What it shows | Update rate | Writes to flash? |
-|---|---|---|---|
-| **Music bars** (mode 20/22 + cmd 13) | 32 columns from 0 to 6, like a chart: traffic per MultiLink link, CPU/GPU, volume | every 40 ms | No ✅ |
-| **Screen color** (mode 21 + cmd 14) | whole keyboard in one color: green = all good, yellow = one link down, red = no internet | every 40 ms | No ✅ |
-| **Screen** (image) | status page: links, ping, time | every minute, or when something changes | Yes (sparingly) |
-| **Per-key drawing** (cmd 12) | keys lit by category | at most every ~5 s | Yes (do not use live) |
+- **The keyboard controlling the PC.** Any key, Fn + key or knob gesture can be given the code `06 80 00 n`. When pressed, the keyboard sends `05 80 00 n` and the app can run any action: switch audio output, mute the microphone, open a project, run a script. F13–F24 work too, as regular keys.
+- **The keyboard showing the PC's state.** The music bars (32 columns from 0 to 6) and the screen color mode update every 40 ms without writing to flash, so they can show CPU, network traffic or a status color live.
+- **Per-app profiles.** Change light, screen or knob actions when a game or program gets focus.
 
-## 4. Faster and more reliable
-- Talks to USB directly: no Electron, no `iot_driver`, no cloud and no "update driver" cycle.
-- Waits for the `0F 00` event (write finished) before the next command, avoiding the 2–3 s lockups.
-- Sets the screen clock automatically (cmd 40).
-- Gallery of GIFs and images for the screen, with quick switching.
-- Macros: 50 slots, 3 modes, visual editor.
+## What not to promise
 
-## 5. Automation
-- **Per-app profiles:** change light, screen and shortcuts when a game or program gets focus. I did not see this in the official app's code.
-- Restore the state after a reset or an accidental Fn + ].
-
-## 6. What not to promise
-- **Live** per-key light: each change writes to flash and blinks the keyboard.
-- **Video** on the screen: each image writes to flash; at most about 1 image per second, and with wear.
-- **Polling rate, battery, sleep and wireless channels:** they do not work over the cable.
-
-## 7. Suggested development order
-1. **Foundation:** direct USB connection (MI_02), event listener (col05), a command queue that respects `0F`, backup and restore.
-2. **Fn layer, rotary knob and PC actions**, with MultiLink integration.
-3. **Live status:** bars and screen color with data from MultiLink and the PC.
-4. **Screen:** GIF gallery, status page and clock.
-5. **Light:** main light, side light, per-key drawings, per-key animated light and music with real audio.
-6. **Macros** and **per-app profiles**.
+- **Live per-key light**: each drawing change writes to flash and blinks the keyboard. At most one every ~5 s.
+- **Video on the screen**: each image writes to flash. At most about one image per second, with wear.
+- **Live option changes**: every options write (cmd 6) blinks the lights once.
