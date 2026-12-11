@@ -4,7 +4,7 @@ An unofficial Windows app for the **Attack Shark K86** keyboard, and the full ma
 
 ![K86 Studio, Home section](docs/images/home.png)
 
-**[Download the latest release](https://github.com/P0sseid0n/k86-keyboard/releases/latest)** · [User guide](docs/APP.md) · [Protocol](docs/PROTOCOL.md) · [Changelog](CHANGELOG.md)
+**[Download the latest release](https://github.com/P0sseid0n/k86-studio/releases/latest)** · [User guide](docs/APP.md) · [Protocol](docs/PROTOCOL.md) · [Changelog](CHANGELOG.md)
 
 > Not affiliated with or endorsed by Attack Shark or ROYUAN. Some keyboard commands write to its flash or can erase it; the app only uses tested ones. If you experiment with the scripts, read [SAFETY.md](docs/SAFETY.md) first.
 
@@ -21,7 +21,7 @@ Everything is explained section by section in the [user guide](docs/APP.md).
 
 ## Install
 
-1. Download `K86.Studio_<version>_x64-setup.exe` from the [latest release](https://github.com/P0sseid0n/k86-keyboard/releases/latest). Windows 10 or 11, 64-bit.
+1. Download `K86.Studio_<version>_x64-setup.exe` from the [latest release](https://github.com/P0sseid0n/k86-studio/releases/latest). Windows 10 or 11, 64-bit.
 2. Run it. It installs for your user only, with no administrator prompt, and downloads the WebView2 Runtime if it is missing.
 
 **About the SmartScreen warning.** The installer is not code-signed, so Windows may show *"Windows protected your PC"*. Click **More info → Run anyway**. If you want to check that the file is exactly the one built by GitHub Actions from this repository, compare its hash with `SHA256SUMS.txt` from the same release:
@@ -42,7 +42,7 @@ You can also [build it yourself](docs/BUILDING.md).
 | Tested firmware | V114, screen OLEDV106 |
 | System | Windows 10 and 11, 64-bit |
 
-Other keyboards from the same maker (ROYUAN/RongYuan, sold under several brands) likely share most of the protocol but are not supported yet. If you have one, the [*Other keyboard model* issue](https://github.com/P0sseid0n/k86-keyboard/issues/new?template=other_keyboard.yml) is the place to start.
+Other keyboards from the same maker (ROYUAN/RongYuan, sold under several brands) likely share most of the protocol but are not supported yet. If you have one, the [*Other keyboard model* issue](https://github.com/P0sseid0n/k86-studio/issues/new?template=other_keyboard.yml) is the place to start.
 
 The **Keys & Fn** and **Macros** sections are not in the app yet. The keyboard supports both and their commands are fully mapped, so they are good places to [contribute](CONTRIBUTING.md).
 
@@ -74,7 +74,7 @@ Code identifiers are in Portuguese, the language the project started in; comment
 
 ## Contributing
 
-Issues and pull requests are welcome, and questions go to [Discussions](https://github.com/P0sseid0n/k86-keyboard/discussions). See [CONTRIBUTING.md](CONTRIBUTING.md), and please report security problems privately as described in [SECURITY.md](SECURITY.md).
+Issues and pull requests are welcome, and questions go to [Discussions](https://github.com/P0sseid0n/k86-studio/discussions). See [CONTRIBUTING.md](CONTRIBUTING.md), and please report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 

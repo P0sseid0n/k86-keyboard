@@ -1,11 +1,11 @@
 blank_issues_enabled: true
 contact_links:
   - name: Questions and ideas
-    url: https://github.com/P0sseid0n/k86-keyboard/discussions
+    url: https://github.com/P0sseid0n/k86-studio/discussions
     about: Ask how something works, share what you made, or discuss an idea before opening an issue.
   - name: Security problem
-    url: https://github.com/P0sseid0n/k86-keyboard/security/advisories/new
+    url: https://github.com/P0sseid0n/k86-studio/security/advisories/new
     about: Report vulnerabilities privately, not in a public issue.
   - name: Usage guide and troubleshooting
-    url: https://github.com/P0sseid0n/k86-keyboard/blob/main/docs/APP.md
+    url: https://github.com/P0sseid0n/k86-studio/blob/main/docs/APP.md
     about: How each section works and fixes for common problems.

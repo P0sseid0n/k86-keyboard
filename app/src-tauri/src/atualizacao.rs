@@ -11,8 +11,13 @@ use windows_sys::Win32::Networking::WinInet::{
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
-pub const REPO: &str = "P0sseid0n/k86-keyboard";
-const RELEASES: &str = "https://github.com/P0sseid0n/k86-keyboard/releases";
+pub const REPO: &str = "P0sseid0n/k86-studio";
+/// Release pages that may be opened. The repository was called k86-keyboard before 1.0.1;
+/// GitHub redirects the old name, so both prefixes are accepted.
+const RELEASES: [&str; 2] = [
+    "https://github.com/P0sseid0n/k86-studio/releases/",
+    "https://github.com/P0sseid0n/k86-keyboard/releases/",
+];
 
 fn w(s: &str) -> Vec<u16> { s.encode_utf16().chain(Some(0)).collect() }
 
@@ -63,9 +68,13 @@ pub fn verificar() -> Value {
     json!({ "atual": atual, "nova": nova })
 }
 
+fn pagina_permitida(url: &str) -> bool {
+    RELEASES.iter().any(|p| url.starts_with(p)) && !url.contains(['"', ' ', '\n'])
+}
+
 /// Opens the release page in the default browser. Only this repository's release pages are accepted.
 pub fn abrir(url: &str) -> bool {
-    if !url.starts_with(RELEASES) || url.contains(['"', ' ', '\n']) { return false; }
+    if !pagina_permitida(url) { return false; }
     let (verbo, alvo) = (w("open"), w(url));
     let r = unsafe { ShellExecuteW(std::ptr::null_mut(), verbo.as_ptr(), alvo.as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL) };
     r as isize > 32
@@ -73,7 +82,7 @@ pub fn abrir(url: &str) -> bool {
 
 #[cfg(test)]
 mod testes {
-    use super::versao;
+    use super::{pagina_permitida, versao};
 
     #[test]
     fn compara_versoes() {
@@ -82,5 +91,14 @@ mod testes {
         assert_eq!(versao("v1.0.0-beta.1"), Some((1, 0, 0)));
         assert!(versao("v0.10.0") > versao("0.9.9"));
         assert_eq!(versao("latest"), None);
+    }
+
+    #[test]
+    fn so_abre_paginas_de_release() {
+        assert!(pagina_permitida("https://github.com/P0sseid0n/k86-studio/releases/tag/v1.0.1"));
+        assert!(pagina_permitida("https://github.com/P0sseid0n/k86-keyboard/releases/tag/v1.0.0"));
+        assert!(!pagina_permitida("https://github.com/P0sseid0n/k86-studio-evil/releases/tag/v1"));
+        assert!(!pagina_permitida("https://example.com/P0sseid0n/k86-studio/releases/"));
+        assert!(!pagina_permitida("https://github.com/P0sseid0n/k86-studio/releases/x\" --evil"));
     }
 }

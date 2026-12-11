@@ -48,7 +48,7 @@
       "icons/icon.ico"
     ],
     "longDescription": "Unofficial Windows app for the Attack Shark K86 keyboard: lighting, per-key color and animation, the 240x135 screen, the knob and full backups. Not affiliated with Attack Shark.",
-    "homepage": "https://github.com/P0sseid0n/k86-keyboard",
+    "homepage": "https://github.com/P0sseid0n/k86-studio",
     "category": "Utility",
     "license": "MIT",
     "licenseFile": "../../LICENSE",

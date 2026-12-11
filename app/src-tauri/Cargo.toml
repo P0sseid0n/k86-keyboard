@@ -1,10 +1,10 @@
 [package]
 name = "k86"
-version = "1.0.0"
+version = "1.0.1"
 description = "Unofficial app for the Attack Shark K86 keyboard"
 authors = ["P0sseid0n"]
 license = "MIT"
-repository = "https://github.com/P0sseid0n/k86-keyboard"
+repository = "https://github.com/P0sseid0n/k86-studio"
 edition = "2021"
 
 [lib]
