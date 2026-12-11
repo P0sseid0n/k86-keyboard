@@ -152,7 +152,16 @@ export function criarDesenho({ svg, spill, app, tela, ler, abrirTela, viva = nul
       el('rect', { class: 'tela-moldura', x: mx, y: my, width: mw, height: mh, rx: 6, fill: '#020617' }, telaG);
       const scr = el('g', { id: 'screenLink', role: 'link', tabindex: 0, 'aria-label': '240×135 screen: open the Screen section', style: 'cursor:pointer' }, telaG);
       el('title', {}, scr).textContent = '240×135 screen: open the Screen section';
-      screenImg = el('image', { x: sx, y: sy, width: sw, height: sh, preserveAspectRatio: 'xMidYMid slice', href: tela, 'clip-path': `url(#${clip})`, style: 'image-rendering:pixelated; transition: opacity .4s' }, scr);
+      // what the keyboard's screen shows now, painted by telaViva.js; the <image> under it only shows a
+      // picture the camera puts there on purpose (the item open in the Screen editor)
+      screenImg = el('g', { 'clip-path': `url(#${clip})`, style: 'transition: opacity .4s' }, scr);
+      el('image', { x: sx, y: sy, width: sw, height: sh, preserveAspectRatio: 'xMidYMid slice', ...(tela ? { href: tela } : {}), style: 'image-rendering:pixelated' }, screenImg);
+      const fo = el('foreignObject', { x: sx, y: sy, width: sw, height: sh }, screenImg);
+      const cv = document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas');
+      cv.className = 'tela-viva'; cv.width = 240; cv.height = 135;
+      cv.setAttribute('aria-hidden', 'true');
+      cv.style.cssText = 'display:block;width:100%;height:100%;image-rendering:pixelated';
+      fo.appendChild(cv);
       el('rect', { class: 'scr-ring', x: mx-3, y: my-3, width: mw+6, height: mh+6, rx: 8, fill: 'none', stroke: '#020617', 'stroke-width': 2 }, scr);
       scr.addEventListener('click', abrirTela);
       scr.addEventListener('keydown', e => { if (e.key === 'Enter') abrirTela(); });

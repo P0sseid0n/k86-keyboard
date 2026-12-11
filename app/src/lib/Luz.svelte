@@ -11,7 +11,6 @@
   import Mini from './Mini.svelte';
   import Pintura from './Pintura.svelte';
   import { abrir, surgir, voltar } from './movimento.js';
-  import tela from './tela.gif';
 
   let { irPara, ativa = false } = $props();
 
@@ -78,7 +77,7 @@
   let svg, caixa, d = $state.raw();
   onMount(() => {
     d = criarDesenho({
-      svg, spill: document.createElement('canvas'), app: caixa, tela, abrirTela: () => irPara('tela'),
+      svg, spill: document.createElement('canvas'), app: caixa, abrirTela: () => irPara('tela'),
       ler: () => ({ off: S.conn === 'off', ledoff: S.ledoff, win: S.win, wasd: S.wasd, caps: S.caps, efeito: 'Fixo', rgb: [0, 0, 0], brilho: 4 }),
       viva: {
         cor: () => cenaAgora,

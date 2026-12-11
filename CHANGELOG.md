@@ -4,6 +4,11 @@ All notable changes to K86 Studio. The format follows [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-11
+
+### Changed
+- The keyboard drawing on every section (Home, Lighting and the section-change animation) now shows what is on the keyboard's screen: the GIF plays with the range, framing and speed it was sent with, a still image shows the image, and slots sent outside the app show "?". Before, it always showed a placeholder animation.
+
 ## [1.0.1] - 2026-12-10
 
 ### Changed
@@ -25,6 +30,7 @@ First public release.
 - Update notice: checks the latest GitHub release once per launch (can be turned off).
 - Per-user NSIS installer that downloads WebView2 when needed.
 
-[Unreleased]: https://github.com/P0sseid0n/k86-studio/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/P0sseid0n/k86-studio/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/P0sseid0n/k86-studio/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/P0sseid0n/k86-studio/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/P0sseid0n/k86-studio/releases/tag/v1.0.0

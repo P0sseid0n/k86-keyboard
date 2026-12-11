@@ -5,7 +5,6 @@
   import { lerLuz, cenasAgora } from './luz.js';
   import Ack from './Ack.svelte';
   import { abrir } from './movimento.js';
-  import tela from './tela.gif';
 
   let { spill, app, irPara, ativa = true } = $props();
   let svg;
@@ -21,7 +20,7 @@
 
   onMount(() => {
     const d = criarDesenho({
-      svg, spill, app, tela, abrirTela: () => irPara('tela'),
+      svg, spill, app, abrirTela: () => irPara('tela'),
       viva: {
         cor: () => cenas.teclas,
         lateral: () => cenas.lateral,

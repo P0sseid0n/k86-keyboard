@@ -7,6 +7,7 @@
   import { flip } from 'svelte/animate';
   import { surgir, chegar, flipDur, ease, abrir as abrirAltura } from './movimento.js';
   import { reenquadrar } from './camera.js';
+  import { definirTela } from './telaViva.js';
   import { W, H, MAX_QUADROS, tempoQuadro, areaEnvio as medirArea, decodificar, ajustePadrao, desenhar, quadroFinal, miniatura, codificar, estimar, duracao } from './tela.js';
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -35,6 +36,9 @@
     return v.join(' · ');
   }
   const desconhecidos = $derived(reg.lugares.some(l => l.estado === '?'));
+
+  // the other drawings of the K86 (Home, Lighting) show the same main page as "On the keyboard" below
+  $effect(() => { definirTela($state.snapshot(reg), $state.snapshot(itens)); });
 
   async function carregar() {
     const r = await invoke('tela_listar').catch(() => null);

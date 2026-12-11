@@ -174,7 +174,9 @@ function tomarFundo() {
   f.obs.disconnect();
   f.caixa.remove();
   pararOnda(f);
-  if (f.img && f.href) f.img.setAttribute('href', f.href); // the screen shows the usual GIF again
+  // the screen shows what the keyboard shows again (telaViva.js paints the canvas)
+  if (f.img) { if (f.href) f.img.setAttribute('href', f.href); else f.img.removeAttribute('href'); }
+  if (f.cv) f.cv.style.visibility = '';
   if (f.partes.moldura) f.partes.moldura.style.transition = ''; // a CSS transition would override the flight
   return f;
 }
@@ -187,7 +189,10 @@ function tomarFundo() {
 export function reenquadrar(imagem) {
   const f = fundo;
   if (f?.sec !== 'tela') return;
+  // in the editor the screen shows the open item, not what is on the keyboard
+  const editor = !!f.pg.querySelector('.palco');
   if (imagem && f.img) f.img.setAttribute('href', imagem);
+  if (f.cv) f.cv.style.visibility = editor && imagem ? 'hidden' : '';
   const anim = f.ajustar(true);
   if (!anim) return;
   const alvo = f.pg.querySelector('.palco') ?? f.pg.querySelector('.thumb.principal') ?? f.pg.querySelector('.lugares .thumb');
@@ -258,7 +263,8 @@ function assentar({ copia, partes, vb }, sec, pg, main, ref) {
   const obs = new ResizeObserver(() => ajustar());
   obs.observe(pg); if (conteudo) obs.observe(conteudo);
   const img = copia.querySelector('.tela-k image');
-  fundo = { copia, partes, vb, caixa, obs, sec, pg, ajustar, img, href: img?.getAttribute('href') };
+  const cv = copia.querySelector('.tela-k canvas');
+  fundo = { copia, partes, vb, caixa, obs, sec, pg, ajustar, img, cv, href: img?.getAttribute('href') };
   if (sec === 'backup' && ondaPendente) onda(fundo, ondaPendente);
 }
 
