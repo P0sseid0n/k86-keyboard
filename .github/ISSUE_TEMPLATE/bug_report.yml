@@ -1,0 +1,59 @@
+name: Bug report
+description: Something in K86 Studio doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. If the keyboard is in a bad state (lights off, screen stuck, keys not typing), check the Troubleshooting section in docs/APP.md first.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Lighting
+        2. Choose Wave
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: App version
+      description: Settings (gear button) shows it under "Check for updates".
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection
+      options:
+        - Cable
+        - 2.4G receiver
+        - Bluetooth
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Keyboard firmware
+      description: Shown in the sidebar footer when connected by cable.
+      placeholder: "V114"
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 24H2"
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots, a backup file, whether the official app was also open, etc.

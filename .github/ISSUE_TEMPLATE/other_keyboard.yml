@@ -1,0 +1,34 @@
+name: Other keyboard model
+description: Help support a sibling keyboard (ROYUAN / RongYuan family, VID 3151)
+labels: [hardware]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Many keyboards from the same maker share the K86's protocol. Only **read** commands are needed here; please don't send write commands to a keyboard we haven't mapped. See docs/SAFETY.md.
+  - type: input
+    id: model
+    attributes:
+      label: Brand and model
+      placeholder: "Attack Shark K85, Epomaker ..."
+    validations:
+      required: true
+  - type: textarea
+    id: hid
+    attributes:
+      label: HID devices
+      description: Output of `python scripts/hidlist.py` (run from the scripts folder) with the keyboard plugged in by cable.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: ids
+    attributes:
+      label: Model ID and firmware
+      description: Replies to cmd 143 (model ID) and cmd 128 (firmware), if you can read them. See docs/PROTOCOL.md §1.
+      render: text
+  - type: textarea
+    id: features
+    attributes:
+      label: Hardware
+      description: Screen? Knob? Side strip? Wireless modes? Number of keys?

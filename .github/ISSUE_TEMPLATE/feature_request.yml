@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest something for K86 Studio
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [docs/FEATURES.md](https://github.com/P0sseid0n/k86-keyboard/blob/main/docs/FEATURES.md) first: it lists what the keyboard can and cannot do, and what is mapped but not in the app yet.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: Describe the problem or the use, not only the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could the app help?
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Contributing
+      options:
+        - label: I'd like to work on this myself
