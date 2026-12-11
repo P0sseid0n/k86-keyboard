@@ -4,6 +4,11 @@ All notable changes to K86 Studio. The format follows [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-11
+
+### Fixed
+- The keyboard's screen flashed black during every section change: the flying copy of the drawing started with an empty screen until the next repaint.
+
 ## [1.1.0] - 2026-12-11
 
 ### Changed
@@ -30,7 +35,8 @@ First public release.
 - Update notice: checks the latest GitHub release once per launch (can be turned off).
 - Per-user NSIS installer that downloads WebView2 when needed.
 
-[Unreleased]: https://github.com/P0sseid0n/k86-studio/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/P0sseid0n/k86-studio/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/P0sseid0n/k86-studio/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/P0sseid0n/k86-studio/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/P0sseid0n/k86-studio/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/P0sseid0n/k86-studio/releases/tag/v1.0.0

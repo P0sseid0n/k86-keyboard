@@ -133,6 +133,10 @@ const pos = (F, vb, caixa, sx = 0, sy = 0) =>
 function copiar(fonte) {
   const vb = fonte.viewBox.baseVal;
   const copia = fonte.cloneNode(true);
+  // cloneNode doesn't copy what a canvas has drawn: without this, the screen flies blank (a flash of the
+  // black frame) until telaViva.js paints the copy on its next tick
+  const telas = fonte.querySelectorAll('canvas'), copias = copia.querySelectorAll('canvas');
+  telas.forEach((cv, i) => { try { copias[i]?.getContext('2d')?.drawImage(cv, 0, 0); } catch {} });
   for (const a of ['id', 'class', 'role', 'aria-label']) copia.removeAttribute(a);
   copia.setAttribute('aria-hidden', 'true');
   copia.setAttribute('width', vb.width); copia.setAttribute('height', vb.height);
