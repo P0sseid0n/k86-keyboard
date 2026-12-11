@@ -11,6 +11,10 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+    ignore:
+      # Tailwind 4 changes the config format and the PostCSS plugin: migrate by hand
+      - dependency-name: tailwindcss
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: cargo
     directory: /app/src-tauri
     schedule:
@@ -18,3 +22,7 @@ updates:
     groups:
       cargo:
         patterns: ["*"]
+    ignore:
+      # Keep `windows` on the version Tauri uses, so only one copy is compiled; bump it with Tauri
+      - dependency-name: windows
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
