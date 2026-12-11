@@ -74,7 +74,7 @@ Code identifiers are in Portuguese, the language the project started in; comment
 
 ## Contributing
 
-Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), and please report security problems privately as described in [SECURITY.md](SECURITY.md).
+Issues and pull requests are welcome, and questions go to [Discussions](https://github.com/P0sseid0n/k86-keyboard/discussions). See [CONTRIBUTING.md](CONTRIBUTING.md), and please report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 

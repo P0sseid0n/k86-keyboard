@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Questions and ideas
+    url: https://github.com/P0sseid0n/k86-keyboard/discussions
+    about: Ask how something works, share what you made, or discuss an idea before opening an issue.
   - name: Security problem
     url: https://github.com/P0sseid0n/k86-keyboard/security/advisories/new
     about: Report vulnerabilities privately, not in a public issue.

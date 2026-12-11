@@ -9,7 +9,7 @@ Thanks for helping. This project has two halves, and both welcome contributions:
 
 - **Read [docs/SAFETY.md](docs/SAFETY.md).** Some commands erase the key map, the screen or the Bluetooth pairings, and the flash has limits. Never send unknown write commands to find out what they do.
 - **Back up your keyboard first**, with the app's Backup section or `scripts/estado.py <name>`.
-- For anything bigger than a small fix, open an issue first so we can agree on the approach.
+- For anything bigger than a small fix, open an issue first so we can agree on the approach. Questions and loose ideas fit better in [Discussions](https://github.com/P0sseid0n/k86-keyboard/discussions).
 
 ## Working on the app
 
